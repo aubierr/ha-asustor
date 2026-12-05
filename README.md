@@ -5,186 +5,174 @@
   </picture>
 </p>
 
-# ASUSTOR NAS pour Home Assistant
+<p align="center">
+<b>English</b> · <a href="README.fr.md">Français</a> · <a href="README.de.md">Deutsch</a> · <a href="README.es.md">Español</a> · <a href="README.it.md">Italiano</a> · <a href="README.nl.md">Nederlands</a> · <a href="README.pl.md">Polski</a> · <a href="README.pt.md">Português</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.sv.md">Svenska</a> · <a href="README.da.md">Dansk</a> · <a href="README.nb.md">Norsk</a> · <a href="README.cs.md">Čeština</a> · <a href="README.ru.md">Русский</a> · <a href="README.uk.md">Українська</a> · <a href="README.zh-Hans.md">简体中文</a>
+</p>
+
+# ASUSTOR NAS for Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 [![Tests](https://github.com/aubierr/ha-asustor/actions/workflows/tests.yml/badge.svg)](https://github.com/aubierr/ha-asustor/actions/workflows/tests.yml)
 [![Validate](https://github.com/aubierr/ha-asustor/actions/workflows/validate.yml/badge.svg)](https://github.com/aubierr/ha-asustor/actions/workflows/validate.yml)
 [![Version](https://img.shields.io/github/v/release/aubierr/ha-asustor)](https://github.com/aubierr/ha-asustor/releases)
-[![Licence](https://img.shields.io/github/license/aubierr/ha-asustor)](LICENSE)
+[![License](https://img.shields.io/github/license/aubierr/ha-asustor)](LICENSE)
 
-Intégration personnalisée pour surveiller un NAS **ASUSTOR** (ADM) depuis Home Assistant, en **SNMP v2c** (ADM n'a pas d'API publique documentée). Tout est local, sans cloud.
+Custom integration to monitor an **ASUSTOR** NAS (ADM) from Home Assistant over **SNMP** (ADM has no documented public API). Everything stays local, no cloud.
 
-[![Ouvrir le dépôt dans HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=aubierr&repository=ha-asustor&category=integration)
+[![Open the repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=aubierr&repository=ha-asustor&category=integration)
 
-## Fonctionnalités
+## Features
 
-| Catégorie | Capteurs |
+| Category | Sensors |
 |---|---|
-| Système | Utilisation CPU (globale et par cœur), mémoire (utilisation, totale, disponible), swap, charge (1/5/15 min), durée de fonctionnement, modèle du CPU, état des mises à jour ADM, fuseau horaire, heure |
-| Matériel | Température CPU et système, vitesse des ventilateurs |
-| Volumes | Utilisation (%), espace libre/utilisé/total, état, niveau RAID, système de fichiers |
-| Disques | Température, santé S.M.A.R.T., état, taille ; modèle et type en attributs |
-| Réseau | Pour `eth*` / `bond*` : octets reçus/envoyés, **débit en réception/émission (Mbit/s)**, état du lien, vitesse ; adresses IPv4/IPv6 et MAC du NAS |
-| Disques (E/S) | Octets lus/écrits par disque, si le NAS expose UCD-DISKIO |
-| Onduleur (UPS) | État, charge batterie, autonomie, seuil de batterie faible, tension d'entrée, sensibilité — uniquement si un onduleur est connecté |
-| Appareil | Modèle, version ADM, version BIOS, numéro de série |
+| System | CPU usage (overall and per core), memory (usage, total, available), swap, load (1/5/15 min), uptime, CPU model, ADM update status, time zone, time |
+| Hardware | CPU and system temperature, fan speed |
+| Volumes | Usage (%), free/used/total space, status, RAID level, file system |
+| Disks | Temperature, S.M.A.R.T. health, status, size; model and type as attributes |
+| Network | For `eth*` / `bond*`: bytes received/sent, **receive/transmit throughput (Mbit/s)**, link state, speed; NAS IPv4/IPv6 and MAC addresses |
+| Disk I/O | Bytes read/written per disk, if the NAS exposes UCD-DISKIO |
+| UPS | Status, battery charge, runtime, low-battery threshold, input voltage, sensitivity — only when a UPS is connected |
+| Device | Model, ADM version, BIOS version, serial number |
 
-### Appareils
+### Devices
 
-Les entités sont rangées par appareil dans Home Assistant :
+Entities are grouped by device in Home Assistant:
 
-- **NAS** : système, CPU, mémoire, températures, ventilateurs, réseau (adresses) et l'entité de **mise à jour du firmware ADM**
-- **Un appareil par disque** (`Disk0`, `Disk1`…) : température, santé S.M.A.R.T., état, taille
-- **Un appareil par volume** (`Volume 1`…) : utilisation, espace, état, RAID, système de fichiers
-- **Un appareil par interface réseau** (`eth0`, `eth1`, `bond0`…) : débit cumulé, lien, vitesse
-- **Un appareil UPS**, si un onduleur est connecté
+- **NAS**: system, CPU, memory, temperatures, fans, network (addresses) and the **ADM firmware update** entity
+- **One device per disk** (`Disk0`, `Disk1`…): temperature, S.M.A.R.T. health, status, size
+- **One device per volume** (`Volume 1`…): usage, space, status, RAID, file system
+- **One device per network interface** (`eth0`, `eth1`, `bond0`…): cumulative traffic, link, speed
+- **One UPS device**, if a UPS is connected
 
-### Capteurs binaires
+### Binary sensors
 
-Pratiques pour les automatisations et les notifications :
+Handy for automations and notifications:
 
-| Appareil | Capteur | Actif quand… |
+| Device | Sensor | On when… |
 |---|---|---|
-| Disque | **Problème** | santé S.M.A.R.T. `Risky`/`Dangerous`/`Bad`, ou état `Abnormal` |
-| Volume | **Problème** | état `Degraded`, `Failed` ou `Inactive` (les resynchronisations en cours ne comptent pas) |
-| Interface | **Connecté** | le lien réseau est actif |
-| UPS | **Sur batterie**, **Batterie faible** | l'onduleur signale `OB` / `LB` |
+| Disk | **Problem** | S.M.A.R.T. health `Risky`/`Dangerous`/`Bad`, or status `Abnormal` |
+| Volume | **Problem** | status `Degraded`, `Failed` or `Inactive` (an ongoing resync does not count) |
+| Interface | **Connected** | the network link is up |
+| UPS | **On battery**, **Low battery** | the UPS reports `OB` / `LB` |
 
-Chaque appareil enfant est rattaché au NAS (« via le NAS »).
+Each child device is linked to the NAS ("via the NAS").
 
-### Mise à jour ADM
+### ADM update
 
-L'entité `update` indique si une nouvelle version d'ADM est disponible (information fournie par le NAS en SNMP). L'installation reste à faire depuis ADM : l'intégration est en lecture seule.
+The `update` entity shows whether a new ADM version is available (as reported by the NAS over SNMP). Installing it is still done from ADM: the integration is read-only.
 
-Certains capteurs de diagnostic (adresse MAC, fuseau horaire, taille des disques, etc.) sont désactivés par défaut : activez-les depuis la fiche de l'entité.
+Some diagnostic sensors (MAC address, time zone, disk size, etc.) are disabled by default: enable them from the entity settings.
 
-Les volumes, disques et interfaces sont détectés automatiquement.
+Volumes, disks and interfaces are discovered automatically.
 
-## Prérequis : activer SNMP sur le NAS
+<a name="requirements"></a>
+## Requirements: enable SNMP on the NAS
 
-L'intégration lit le NAS en SNMP : ce service est **désactivé par défaut** sur ADM. Pour l'activer :
+The integration reads the NAS over SNMP, which is **off by default** on ADM. To enable it:
 
-1. Ouvrez **ADM** dans votre navigateur et connectez-vous avec un compte administrateur.
-2. Allez dans **Services** → **SNMP**.
-3. Cochez **Activer le service SNMP**.
-4. Choisissez comment Home Assistant s'authentifiera (vous pouvez cocher les deux) :
-   - **SNMP Service V1 / SNMP V2** : saisissez une **Communauté** (`public` par défaut, mieux vaut en choisir une autre). C'est le plus simple.
-   - **SNMP Service V3** : saisissez un **Nom d'utilisateur** et un **Mot de passe** (8 caractères minimum), puis confirmez le mot de passe. Plus sûr, voir [SNMP v2c ou v3](#snmp-v2c-ou-v3).
-5. Laissez *Niveau de trap* et *Adresse de trap* tels quels : ils servent à envoyer des alertes vers un serveur de supervision, pas à Home Assistant.
-6. Cliquez sur **Appliquer**. ADM affiche « Ce service a déjà été activé avec succès » une fois le service démarré.
-
-Si vous utilisez le **pare-feu d'ADM** (*Paramètres* → *Sécurité* → *Pare-feu*), autorisez le port **UDP 161** depuis l'adresse IP de Home Assistant.
-
-<details>
-<summary>🇬🇧 English: how to enable SNMP on your ASUSTOR NAS</summary>
-
-SNMP is **off by default** on ADM.
-
-1. Open **ADM** in your browser and sign in as an administrator.
+1. Open **ADM** in your browser and sign in with an administrator account.
 2. Go to **Services** → **SNMP**.
 3. Tick **Enable SNMP service**.
-4. Pick how Home Assistant will authenticate (you can tick both):
-   - **SNMP Service V1 / SNMP V2**: enter a **Community** (`public` by default; a custom value is better). Simplest option.
-   - **SNMP Service V3**: enter a **User name** and a **Password** (at least 8 characters) and confirm it. Safer, see [SNMP v2c or v3](#snmp-v2c-ou-v3).
+4. Choose how Home Assistant will authenticate (you can tick both):
+   - **SNMP Service V1 / SNMP V2**: enter a **Community** (`public` by default; a custom value is better). This is the simplest option.
+   - **SNMP Service V3**: enter a **User name** and a **Password** (at least 8 characters), then confirm the password. Safer, see [SNMP v2c or v3](#snmp-version).
 5. Leave *SNMP trap level* and *Trap address* as they are: they send alerts to a monitoring server, not to Home Assistant.
-6. Click **Apply**.
+6. Click **Apply**. ADM confirms once the service has started.
 
-If ADM's **firewall** is enabled (*Settings* → *Security* → *Firewall*), allow **UDP port 161** from your Home Assistant's IP address.
+If ADM's **firewall** is enabled (*Settings* → *Security* → *Firewall*), allow **UDP port 161** from the IP address of Home Assistant.
 
-</details>
+> To limit exposure, prefer a custom community (or SNMP v3) and restrict access to the IP address of Home Assistant.
 
-> Pour limiter l'exposition, préférez une communauté personnalisée (ou SNMP v3) et restreignez l'accès à l'IP de Home Assistant.
+<a name="snmp-version"></a>
+### SNMP v2c or v3
 
-### SNMP v2c ou v3
+- **v2c**: a community (sent in clear text on the network). Simple, fine for a trusted local network.
+- **v3**: a user name and a password, with authentication and encryption.
 
-- **v2c** : une communauté (mot de passe en clair sur le réseau). Simple, adapté à un réseau local de confiance.
-- **v3** : un utilisateur et un mot de passe, avec authentification et chiffrement.
+**With ADM**, which only asks for a **user name** and a **password**, just enter those two values in Home Assistant: the protocols are **detected automatically**. The integration tries the common combinations (SHA or MD5 authentication; AES, DES or no encryption) with that password and keeps the one your NAS accepts. Encryption reuses the password.
 
-**Avec ADM**, qui ne demande qu'un **nom d'utilisateur** et un **mot de passe**, il suffit de saisir ces deux valeurs dans Home Assistant : les protocoles sont **détectés automatiquement**. L'intégration essaie les combinaisons courantes (authentification SHA ou MD5, chiffrement AES, DES ou aucun) avec ce mot de passe et retient celle que votre NAS accepte. Le chiffrement réutilise le mot de passe.
+The *Advanced options* (collapsed by default) let you force the protocols (MD5, SHA, SHA-224/256/384/512; DES, 3DES, AES-128/192/256) or a separate privacy password, for another SNMP v3 agent.
 
-Les *Options avancées* (repliées par défaut) permettent d'imposer les protocoles (MD5, SHA, SHA-224/256/384/512 ; DES, 3DES, AES-128/192/256) ou un second mot de passe de chiffrement, pour un autre agent SNMP v3.
-
-Si les identifiants v3 sont refusés plus tard, Home Assistant propose de les ressaisir (ré-authentification). Avec v2c, une mauvaise communauté ressemble à un NAS éteint : aucune ré-authentification n'est possible.
+If the v3 credentials are rejected later on, Home Assistant offers to enter them again (re-authentication). With v2c, a wrong community looks like a NAS that is switched off: re-authentication is not possible.
 
 ## Installation
 
-### Via HACS (recommandé)
+### With HACS (recommended)
 
-1. Cliquez sur le bouton ci-dessus, ou : HACS → ⋮ → **Dépôts personnalisés** → ajoutez `https://github.com/aubierr/ha-asustor` en catégorie **Intégration**.
-2. Téléchargez **ASUSTOR NAS** et redémarrez Home Assistant.
+1. Click the button above, or: HACS → ⋮ → **Custom repositories** → add `https://github.com/aubierr/ha-asustor` with the **Integration** type.
+2. Download **ASUSTOR NAS** and restart Home Assistant.
 
-### Manuelle
+### Manual
 
-Copiez `custom_components/asustor` dans le dossier `config/custom_components/` de Home Assistant, puis redémarrez.
+Copy `custom_components/asustor` into the `config/custom_components/` folder of Home Assistant, then restart.
 
 ## Configuration
 
-[![Configurer l'intégration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
+[![Set up the integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
-Ou : **Paramètres → Appareils et services → Ajouter une intégration → ASUSTOR NAS**, puis renseignez :
+Or: **Settings → Devices & services → Add integration → ASUSTOR NAS**, then fill in:
 
-1. **Hôte** (l'IP du NAS, ex. `192.168.10.18`), **port** (`161`) et **version SNMP** :
-   - **v2c** → la **communauté** configurée dans ADM (`public` par défaut) ;
-   - **v3** → le **nom d'utilisateur** et le **mot de passe** configurés dans ADM.
+1. **Host** (the NAS IP, e.g. `192.168.10.18`), **port** (`161`) and **SNMP version**:
+   - **v2c** → the **community** set in ADM (`public` by default);
+   - **v3** → the **user name** and **password** set in ADM.
 
-Les données sont rafraîchies toutes les 60 secondes.
+Data is refreshed every 60 seconds.
 
-### Nettoyage automatique
+### Automatic clean-up
 
-Si un disque, un volume, une interface ou un onduleur disparaît du NAS (3 relevés consécutifs), son appareil est supprimé. Un tableau de disques ou de volumes **vide** (lecture ratée) ne supprime jamais rien. Vous pouvez aussi supprimer à la main un appareil qui n'existe plus, depuis sa page.
+If a disk, volume, interface or UPS disappears from the NAS (3 consecutive polls), its device is removed. An **empty** disk or volume table (failed read) never removes anything. You can also delete a device that no longer exists by hand, from its page.
 
-## Options et reconfiguration
+## Options and reconfiguration
 
-- **Options** (⚙ sur l'intégration) : intervalle de rafraîchissement (10 s à 1 h, 60 s par défaut) et interfaces réseau à suivre. L'enregistrement recharge l'intégration.
-- **Reconfigurer** (⋮ → *Reconfigurer*) : changer l'IP, le port, la version SNMP (v2c ↔ v3) ou les identifiants sans supprimer l'intégration.
+- **Options** (⚙ on the integration): refresh interval (10 s to 1 h, 60 s by default) and network interfaces to track. Saving reloads the integration.
+- **Reconfigure** (⋮ → *Reconfigure*): change the IP address, port, SNMP version (v2c ↔ v3) or credentials without removing the integration.
 
 ## Diagnostics
 
-Sur la page de l'appareil : ⋮ → **Télécharger les diagnostics**. Le fichier contient les données lues et un dump du MIB ASUSTOR ; l'IP, la communauté, le numéro de série, les adresses MAC/IP, le fuseau horaire et l'identifiant ASUSTOR sont masqués. Joignez-le à une issue pour faire prendre en charge un autre modèle.
+On the device page: ⋮ → **Download diagnostics**. The file contains the data read and a dump of the ASUSTOR MIB; the IP address, community, serial number, MAC/IP addresses, time zone and ASUSTOR ID are redacted. Attach it to an issue to get another model supported.
 
-## Langues
+## Languages
 
-Interface et noms d'entités traduits en : English, Français, Deutsch, Español, Italiano, Português (PT et BR), Nederlands, Polski, Русский, Українська, Türkçe, Čeština, Svenska, Dansk, Norsk bokmål, Suomi, Magyar, Română, 日本語, 한국어, 简体中文, 繁體中文, Tiếng Việt.
+User interface and entity names are translated into: English, Français, Deutsch, Español, Italiano, Português (PT and BR), Nederlands, Polski, Русский, Українська, Türkçe, Čeština, Svenska, Dansk, Norsk bokmål, Suomi, Magyar, Română, 日本語, 한국어, 简体中文, 繁體中文, Tiếng Việt.
 
-Une traduction à corriger ? Les fichiers sont dans `custom_components/asustor/translations/` : une pull request suffit.
+A translation to fix? The files are in `custom_components/asustor/translations/` (and this README in `README.<language>.md`): a pull request is all it takes.
 
-## Compatibilité
+## Compatibility
 
-Testé sur un **AS5202T** (ADM 5.1.4), avec les fichiers MIB fournis par ce NAS. Les OID ASUSTOR (`1.3.6.1.4.1.44738`) peuvent varier selon les modèles : les capteurs absents sont simplement ignorés. Les capteurs UPS suivent le MIB officiel mais n'ont pas pu être testés avec un onduleur réel. Pour vérifier un modèle :
+Tested on an **AS5202T** (ADM 5.1.4), with the MIB files provided by that NAS. ASUSTOR OIDs (`1.3.6.1.4.1.44738`) may vary between models: missing sensors are simply skipped. The UPS sensors follow the official MIB but could not be tested with a real UPS. To check a model:
 
 ```bash
-snmpwalk -v2c -c public <ip-du-nas> 1.3.6.1.4.1.44738
+snmpwalk -v2c -c public <nas-ip> 1.3.6.1.4.1.44738
 ```
 
-Le fichier MIB est téléchargeable dans ADM (Services → SNMP).
+The MIB file can be downloaded from ADM (Services → SNMP).
 
-## Dépannage
+## Troubleshooting
 
-- **Impossible de se connecter** : vérifiez que SNMP est activé dans ADM (voir [Prérequis](#prérequis--activer-snmp-sur-le-nas)), la communauté ou l'utilisateur v3, et que le port UDP 161 est joignable depuis Home Assistant (pare-feu d'ADM, VLAN).
-- **« Identifiants refusés » en v3** : vérifiez le nom d'utilisateur et le mot de passe saisis dans ADM (8 caractères minimum). Les protocoles étant détectés automatiquement, seule une erreur d'identifiants provoque ce message.
-- **Les textes du formulaire sont en anglais ou obsolètes** : redémarrez Home Assistant après la mise à jour, puis rechargez la page (Ctrl+F5).
-- **Capteur manquant** : votre modèle n'expose peut-être pas l'OID correspondant (voir Compatibilité).
+- **Cannot connect**: check that SNMP is enabled in ADM (see [Requirements](#requirements)), the community or v3 user, and that UDP port 161 is reachable from Home Assistant (ADM firewall, VLAN).
+- **"Invalid credentials" with v3**: check the user name and password set in ADM (at least 8 characters). Since the protocols are detected automatically, only wrong credentials cause this message.
+- **Form texts are in English or outdated**: restart Home Assistant after the update, then reload the page (Ctrl+F5).
+- **Missing sensor**: your model may not expose the matching OID (see Compatibility).
 
-## Contribuer
+## Contributing
 
-Les issues et pull requests sont les bienvenues, notamment des sorties `snmpwalk` (ou le fichier de diagnostics) d'autres modèles.
+Issues and pull requests are welcome, especially `snmpwalk` outputs (or the diagnostics file) from other models.
 
-### Lancer les tests
+### Running the tests
 
-Les tests rejouent les réponses SNMP enregistrées d'un AS5202T (`tests/fixtures/as5202t.json`, données privées remplacées) : aucun NAS n'est nécessaire.
+The tests replay recorded SNMP responses from an AS5202T (`tests/fixtures/as5202t.json`, private data replaced): no NAS is needed.
 
 ```bash
 pip install -r requirements_test.txt
 pytest
 ```
 
-Ils couvrent la lecture SNMP (v2c et v3), les appareils et entités, les capteurs binaires, le débit, le nettoyage des appareils, les flux de configuration (ajout, reconfiguration, ré-authentification, options), les diagnostics et la cohérence des 23 traductions. GitHub Actions les exécute à chaque push, avec `hassfest` et la validation HACS.
+They cover SNMP reads (v2c and v3), devices and entities, binary sensors, throughput, device clean-up, configuration flows (setup, reconfiguration, re-authentication, options), diagnostics and the consistency of the 23 translations. GitHub Actions runs them on every push, together with `hassfest` and HACS validation.
 
-> Home Assistant ne fonctionne pas nativement sous Windows : utilisez Linux, macOS ou WSL pour lancer les tests.
+> Home Assistant does not run natively on Windows: use Linux, macOS or WSL to run the tests.
 
-## Licence
+## License
 
-Version 0.1.2 — distribué sous licence [MIT](LICENSE) © 2026 Kévin Aubier.
+Version 0.1.2 — released under the [MIT](LICENSE) license © 2026 Kévin Aubier.
 
-> ASUSTOR et son logo sont des marques de leur propriétaire (ASUSTOR Inc.). Ce projet est indépendant et n'est ni affilié ni approuvé par ASUSTOR ; le logo n'est utilisé que pour identifier les NAS compatibles.
+> ASUSTOR and its logo are trademarks of their owner (ASUSTOR Inc.). This project is independent and is neither affiliated with nor endorsed by ASUSTOR; the logo is only used to identify compatible NAS devices.
