@@ -55,7 +55,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.sw_version: str | None = None
         self.hw_version: str | None = None
         self.serial: str | None = None
-        self._ups_failures = 0  # consecutive polls where a UPS table could not be read
+        self._failures: dict[str, int] = {}  # consecutive polls where a table could not be read
         self.last_poll_duration: float | None = None  # seconds, for diagnostics
 
     async def _async_update_data(self) -> dict[str, Any]:
@@ -90,11 +90,26 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Walk several independent subtrees concurrently (the client caps requests in flight)."""
         return list(await asyncio.gather(*(self._safe_walk(o) for o in oids)))
 
+    async def _walk_table(self, group: str, *oids: str) -> list[dict[str, Any]] | None:
+        """Walk the columns of a table; None means "keep the previous rows" after a failed read.
+
+        A failed read must not blank the entities or look like removed hardware, so the previous
+        rows are kept for a couple of polls before the partial or empty result is trusted.
+        """
+        walked = await asyncio.gather(*(self._try_walk(o) for o in oids))
+        if any(w is None for w in walked):
+            self._failures[group] = self._failures.get(group, 0) + 1
+            if self._failures[group] < PRUNE_AFTER_MISSES and self.data and group in self.data:
+                return None
+        else:
+            self._failures[group] = 0
+        return [w or {} for w in walked]
+
     async def _fetch(self) -> dict[str, Any]:
         started = time.monotonic()
         raw = await self.client.get(
             [
-                c.OID_SYS_UPTIME, c.OID_CPU_IDLE,
+                c.OID_SYS_UPTIME, c.OID_HR_SYSTEM_UPTIME, c.OID_CPU_IDLE,
                 c.OID_LOAD_1, c.OID_LOAD_5, c.OID_LOAD_15,
                 c.OID_MEM_TOTAL, c.OID_MEM_AVAIL, c.OID_MEM_BUFFER, c.OID_MEM_CACHED,
                 c.OID_MEM_SWAP_TOTAL, c.OID_MEM_SWAP_AVAIL,
@@ -112,8 +127,12 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if txt := text(oid):
                 system[key] = txt
 
-        if (v := to_int(raw.get(c.OID_SYS_UPTIME))) is not None:
-            system["uptime"] = v // 100
+        # The host uptime when available; sysUpTime restarts with the SNMP agent.
+        uptime = to_int(raw.get(c.OID_HR_SYSTEM_UPTIME))
+        if uptime is None:
+            uptime = to_int(raw.get(c.OID_SYS_UPTIME))
+        if uptime is not None:
+            system["uptime"] = uptime // 100
         if (v := to_int(raw.get(c.OID_CPU_IDLE))) is not None:
             system["cpu_usage"] = max(0, 100 - v)
         for key, oid in (("load_1", c.OID_LOAD_1), ("load_5", c.OID_LOAD_5), ("load_15", c.OID_LOAD_15)):
@@ -278,10 +297,14 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return rows
 
     async def _disks(self) -> dict[str, dict[str, Any]]:
-        temps, health, smart, models, names, types, sizes = await self._safe_walks(
+        walked = await self._walk_table(
+            "disks",
             c.OID_AS_DISK_TEMP, c.OID_AS_DISK_HEALTH, c.OID_AS_DISK_SMART, c.OID_AS_DISK_MODEL,
             c.OID_AS_DISK_NAME, c.OID_AS_DISK_TYPE, c.OID_AS_DISK_SIZE,
         )
+        if walked is None:
+            return self.data["disks"]
+        temps, health, smart, models, names, types, sizes = walked
         out: dict[str, dict[str, Any]] = {}
         for idx in sorted(set(temps) | set(health) | set(smart), key=lambda x: int(x) if x.isdigit() else 0):
             t = to_int(temps.get(idx))
@@ -303,20 +326,16 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for idx, d in dev.items():
             name = to_text(d)
             if re.fullmatch(r"(sd[a-z]+|nvme\d+n\d+)", name):
-                out[idx] = {"name": name, "read": to_int(rd.get(idx)), "write": to_int(wr.get(idx))}
+                # Keyed by device name: diskIOIndex shifts when any block device is added or removed.
+                # The index is only kept to migrate entities that were identified by it.
+                out[name] = {"name": name, "index": idx, "read": to_int(rd.get(idx)), "write": to_int(wr.get(idx))}
         return out
 
     async def _ups(self) -> dict[str, dict[str, Any]]:
-        walked = await asyncio.gather(*(self._try_walk(f"{c.OID_AS_UPS}.{col}") for col in c.UPS_COLUMNS.values()))
-        if any(w is None for w in walked):
-            # A failed read must not look like "UPS unplugged" (that would prune its device):
-            # keep the previous rows for a couple of polls before trusting the empty result.
-            self._ups_failures += 1
-            if self._ups_failures < PRUNE_AFTER_MISSES and self.data:
-                return self.data.get("ups", {})
-        else:
-            self._ups_failures = 0
-        cols = {key: w or {} for key, w in zip(c.UPS_COLUMNS, walked, strict=True)}
+        walked = await self._walk_table("ups", *(f"{c.OID_AS_UPS}.{col}" for col in c.UPS_COLUMNS.values()))
+        if walked is None:
+            return self.data["ups"]
+        cols = dict(zip(c.UPS_COLUMNS, walked, strict=True))
         out: dict[str, dict[str, Any]] = {}
         for idx in cols["manufacturer"].keys() | cols["model"].keys() | cols["status"].keys():
             manu = to_text(cols["manufacturer"].get(idx, ""))

@@ -27,9 +27,11 @@ from homeassistant.const import (
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .const import DOMAIN
 from .coordinator import AsustorCoordinator
 from .device import device_info
 
@@ -220,6 +222,17 @@ def _specs(data: dict[str, Any]) -> Iterator[Spec]:
                          entity_registry_enabled_default=False), (), {})
 
 
+def _migrate_diskio_ids(hass: HomeAssistant, entry: ConfigEntry, data: dict[str, Any]) -> None:
+    """Disk I/O sensors used to be identified by SNMP index (up to 0.1.3): switch them to the device name."""
+    registry = er.async_get(hass)
+    for name, row in data["diskio"].items():
+        for key in ("read", "write"):
+            old = registry.async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_io{row['index']}_{key}")
+            new_id = f"{entry.entry_id}_io{name}_{key}"
+            if old and not registry.async_get_entity_id("sensor", DOMAIN, new_id):
+                registry.async_update_entity(old, new_unique_id=new_id)
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -228,6 +241,7 @@ async def async_setup_entry(
 
     @callback
     def _discover() -> None:
+        _migrate_diskio_ids(hass, entry, coordinator.data)  # before the entities are looked up
         new = [
             NasSensor(coordinator, entry, desc, group, idx, uid, attrs, placeholders, known)
             for uid, group, idx, desc, attrs, placeholders in _specs(coordinator.data)

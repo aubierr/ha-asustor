@@ -197,7 +197,11 @@ class AsustorConfigFlow(ConfigFlow, domain=DOMAIN):
             ):
                 errors["base"] = "already_configured"
             else:
-                self._conn = {k: user_input[k] for k in (CONF_HOST, CONF_PORT, CONF_SNMP_VERSION)}
+                # Start from the stored credentials so the next step is pre-filled with them.
+                self._conn = {
+                    **entry.data,
+                    **{k: user_input[k] for k in (CONF_HOST, CONF_PORT, CONF_SNMP_VERSION)},
+                }
                 return await self._async_next_credentials()
         defaults = user_input or {**entry.data, CONF_SNMP_VERSION: entry.data.get(CONF_SNMP_VERSION, SNMP_V2C)}
         return self.async_show_form(
@@ -221,7 +225,8 @@ class AsustorConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             conn = {**self._conn, CONF_COMMUNITY: user_input[CONF_COMMUNITY]}
-            conn.pop(CONF_USERNAME, None)
+            for key in (CONF_USERNAME, CONF_AUTH_PROTOCOL, CONF_AUTH_KEY, CONF_PRIV_PROTOCOL, CONF_PRIV_KEY):
+                conn.pop(key, None)
             try:
                 name = await _validate(self.hass, conn)
             except CannotConnect:

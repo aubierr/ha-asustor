@@ -325,3 +325,32 @@ async def test_every_form_can_be_serialized_for_the_frontend(hass, make_entry, f
     assert {f["name"] for f in fields(options)} == {"scan_interval", "interfaces"}
     reconf = await entry.start_reconfigure_flow(hass)
     assert {f["name"] for f in fields(reconf)} == {"host", "port", "snmp_version"}
+
+
+def _defaults(result) -> dict:
+    return {str(k): k.default() for k in result["data_schema"].schema}
+
+
+async def test_reconfigure_prefills_the_stored_community(hass, make_entry):
+    entry = await make_entry({**V2C_DATA, "community": "secret-comm"})
+    result = await entry.start_reconfigure_flow(hass)
+    result = await _configure(hass, result["flow_id"], {"host": HOST, "port": 161, "snmp_version": "2c"})
+    assert _defaults(result) == {"community": "secret-comm"}
+
+
+async def test_reconfigure_from_v3_to_v2c_drops_the_v3_credentials(hass, make_entry):
+    entry = await make_entry(V3_DATA)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await _configure(hass, result["flow_id"], {"host": HOST, "port": 161, "snmp_version": "2c"})
+    result = await _configure(hass, result["flow_id"], {"community": "public"})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.data == V2C_DATA
+
+
+async def test_reconfigure_prefills_the_v3_user(hass, make_entry):
+    entry = await make_entry(V3_DATA)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await _configure(hass, result["flow_id"], {"host": HOST, "port": 161, "snmp_version": "3"})
+    fields = {str(k): k for k in result["data_schema"].schema}
+    assert fields["username"].default() == "ha" and fields["auth_key"].default() == "authpass12"

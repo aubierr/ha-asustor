@@ -122,3 +122,13 @@ async def test_host_is_resolved_again_after_a_failed_request(monkeypatch):
         with pytest.raises(SnmpError):
             await client.get(["1.3.6.1.2.1.1.1.0"])
     assert _FakeTarget.created == 2
+
+
+@pytest.mark.parametrize(("host", "family"), [
+    ("192.0.2.1", "UdpTransportTarget"),
+    ("2001:db8::1", "Udp6TransportTarget"),
+    ("[2001:db8::1]", "Udp6TransportTarget"),
+])
+async def test_transport_follows_the_address_family(host, family):
+    client = AsustorSnmp(object(), host, 161, object())
+    assert type(await client._transport()).__name__ == family

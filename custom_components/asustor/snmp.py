@@ -6,12 +6,14 @@ import asyncio
 from collections.abc import Mapping
 from typing import Any
 
+from pysnmp.error import PySnmpError
 from pysnmp.hlapi.v3arch.asyncio import (
     CommunityData,
     ContextData,
     ObjectIdentity,
     ObjectType,
     SnmpEngine,
+    Udp6TransportTarget,
     UdpTransportTarget,
     UsmUserData,
     get_cmd,
@@ -134,16 +136,23 @@ class AsustorSnmp:
         self._auth = auth
         self._timeout = timeout
         self._retries = retries
-        self._target: UdpTransportTarget | None = None
+        self._target: UdpTransportTarget | Udp6TransportTarget | None = None
         self._ctx = ContextData()
         # NAS agents are fragile: cap the number of requests in flight at once.
         self._gate = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
 
-    async def _transport(self) -> UdpTransportTarget:
+    async def _transport(self) -> UdpTransportTarget | Udp6TransportTarget:
+        """IPv4 when the host has an IPv4 address, else IPv6 (literal address or AAAA-only name)."""
         if self._target is None:
-            self._target = await UdpTransportTarget.create(
-                (self._host, self._port), timeout=self._timeout, retries=self._retries
-            )
+            address = (self._host.strip("[]"), self._port)
+            options = {"timeout": self._timeout, "retries": self._retries}
+            try:
+                self._target = await UdpTransportTarget.create(address, **options)
+            except PySnmpError as err:
+                try:
+                    self._target = await Udp6TransportTarget.create(address, **options)
+                except PySnmpError:
+                    raise err from None  # neither family: report the IPv4 error
         return self._target
 
     async def get(self, oids: list[str]) -> dict[str, Any]:

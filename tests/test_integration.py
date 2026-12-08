@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.asustor.binary_sensor import (
     disk_problem,
@@ -16,9 +17,14 @@ from custom_components.asustor.binary_sensor import (
 from custom_components.asustor.const import (
     DOMAIN,
     OID_AS_ADM_VERSION,
+    OID_DISKIO_DEVICE,
+    OID_DISKIO_READ,
+    OID_DISKIO_WRITE,
+    OID_HR_SYSTEM_UPTIME,
     OID_HR_STORAGE_SIZE,
     OID_IF_HC_IN,
     OID_IF_OPER_STATUS,
+    OID_SYS_UPTIME,
 )
 from custom_components.asustor.device import prune_stale_devices
 from custom_components.asustor.snmp import SnmpError
@@ -26,6 +32,7 @@ from custom_components.asustor.update import update_available
 
 from .conftest import V2C_DATA, V3_DATA
 
+DISK_TABLE = "1.3.6.1.4.1.44738.4.1.1"
 DISK_HEALTH = "1.3.6.1.4.1.44738.4.1.1.6"
 VOLUME_STATUS = "1.3.6.1.4.1.44738.5.1.1.4"
 IF_HC_IN = "1.3.6.1.2.1.31.1.1.1.6"
@@ -214,6 +221,76 @@ async def test_unread_link_status_is_unknown_rather_than_down(hass, make_entry, 
     await hass.async_block_till_done()
     for uid in ("ifeth0_connected", "ifbond0_connected"):
         assert _state(hass, ents, uid).state == "unknown", uid
+
+
+async def test_uptime_is_the_nas_uptime_not_the_snmp_agent_one(hass, make_entry, fake_snmp):
+    fake_snmp.set_get(OID_SYS_UPTIME, "t", 500)  # the agent has just restarted
+    fake_snmp.set_get(OID_HR_SYSTEM_UPTIME, "t", 360_000)
+    entry = await make_entry()
+    assert entry.runtime_data.data["system"]["uptime"] == 3600
+    del fake_snmp.gets[OID_HR_SYSTEM_UPTIME]  # agent without HOST-RESOURCES uptime
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data["system"]["uptime"] == 5
+
+
+async def test_a_failed_disk_read_keeps_the_previous_values_for_a_while(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    ents = _entities(hass, entry)
+    real_walk = fake_snmp.walk
+
+    async def flaky(base):
+        if base.startswith(DISK_TABLE):
+            raise SnmpError("timeout")
+        return await real_walk(base)
+
+    fake_snmp.walk = flaky
+    for _ in range(2):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert _state(hass, ents, "disk1_problem").state == "off"
+    await entry.runtime_data.async_refresh()  # ...but not forever
+    await hass.async_block_till_done()
+    assert _state(hass, ents, "disk1_problem").state == "unknown"
+
+
+def _diskio_walks(fake_snmp, index: str) -> None:
+    for oid, kind, value in ((OID_DISKIO_DEVICE, "s", "sda"), (OID_DISKIO_READ, "c", 1000),
+                             (OID_DISKIO_WRITE, "c", 2000)):
+        fake_snmp.walks[oid] = {index: [kind, value]}
+
+
+async def test_disk_io_sensors_survive_an_index_change(hass, make_entry, fake_snmp):
+    _diskio_walks(fake_snmp, "5")
+    entry = await make_entry()
+    before = _entities(hass, entry)["iosda_read"].entity_id
+    _diskio_walks(fake_snmp, "9")
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    ents = _entities(hass, entry)
+    assert ents["iosda_read"].entity_id == before and "io9_read" not in ents
+    assert hass.states.get(before).state not in ("unknown", "unavailable")
+
+
+async def test_disk_io_entities_identified_by_index_are_migrated(hass, fake_snmp):
+    _diskio_walks(fake_snmp, "5")
+    entry = MockConfigEntry(domain=DOMAIN, data=dict(V2C_DATA), title="NAS-ASUSTOR", unique_id=V2C_DATA["host"])
+    entry.add_to_hass(hass)
+    old = er.async_get(hass).async_get_or_create(
+        "sensor", DOMAIN, f"{entry.entry_id}_io5_read", config_entry=entry, suggested_object_id="old_read")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    ents = _entities(hass, entry)
+    assert ents["iosda_read"].entity_id == old.entity_id and "io5_read" not in ents
+
+
+async def test_devices_cannot_be_deleted_while_the_entry_is_not_set_up(hass, make_entry, fake_snmp):
+    from custom_components.asustor import async_remove_config_entry_device
+
+    fake_snmp.fail()
+    entry = await make_entry()
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, f"{entry.entry_id}_disk_1")})
+    assert not await async_remove_config_entry_device(hass, entry, device)
 
 
 async def test_ups_creates_a_device_and_binary_sensors(hass, make_entry, fake_snmp):

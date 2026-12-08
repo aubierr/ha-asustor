@@ -34,3 +34,11 @@ async def test_diagnostics_hide_v3_secrets(hass, make_entry):
     text = str(await async_get_config_entry_diagnostics(hass, entry))
     for secret in ("authpass12", "privpass12", "'ha'"):
         assert secret not in text, secret
+
+
+async def test_diagnostics_work_when_the_entry_is_not_set_up(hass, make_entry, fake_snmp):
+    fake_snmp.fail()  # NAS offline: no coordinator
+    entry = await make_entry()
+    diag = await async_get_config_entry_diagnostics(hass, entry)
+    assert diag["state"] == "setup_retry"
+    assert diag["entry"]["data"]["host"] == "**REDACTED**" and HOST not in str(diag)

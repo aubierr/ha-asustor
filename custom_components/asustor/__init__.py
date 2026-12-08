@@ -76,8 +76,10 @@ async def async_remove_config_entry_device(
     hass: HomeAssistant, entry: ConfigEntry, device_entry: DeviceEntry
 ) -> bool:
     """Allow deleting a child device from the UI only if the NAS no longer reports it."""
-    coordinator: AsustorCoordinator = entry.runtime_data
-    present = present_identifiers(entry, coordinator.data)
+    coordinator: AsustorCoordinator | None = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        return False  # not set up: what the NAS still reports is unknown
+    present =present_identifiers(entry, coordinator.data)
     for domain, ident in device_entry.identifiers:
         if domain == DOMAIN and (not is_child_identifier(entry, ident) or ident in present):
             return False

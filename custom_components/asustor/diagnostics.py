@@ -28,7 +28,13 @@ REDACTED_OIDS = (
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
-    coordinator: AsustorCoordinator = entry.runtime_data
+    entry_info = async_redact_data(
+        {"data": dict(entry.data), "options": dict(entry.options), "title": entry.title}, TO_REDACT
+    )
+    # Not set up (NAS unreachable, credentials rejected...): only the entry itself is known.
+    coordinator: AsustorCoordinator | None = getattr(entry, "runtime_data", None)
+    if coordinator is None:
+        return {"entry": entry_info, "state": entry.state.value}
 
     raw: dict[str, str] = {}
     try:
@@ -39,9 +45,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         raw = {"error": str(err)}
 
     return {
-        "entry": async_redact_data(
-            {"data": dict(entry.data), "options": dict(entry.options), "title": entry.title}, TO_REDACT
-        ),
+        "entry": entry_info,
         "device": {
             "model": coordinator.model,
             "adm_version": coordinator.sw_version,

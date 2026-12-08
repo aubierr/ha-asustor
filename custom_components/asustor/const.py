@@ -26,7 +26,8 @@ MAX_SCAN_INTERVAL = 3600
 # Standard MIBs (net-snmp based, available on ADM once SNMP is enabled)
 OID_SYS_DESCR = "1.3.6.1.2.1.1.1.0"
 OID_SYS_NAME = "1.3.6.1.2.1.1.5.0"
-OID_SYS_UPTIME = "1.3.6.1.2.1.1.3.0"  # hundredths of a second
+OID_SYS_UPTIME = "1.3.6.1.2.1.1.3.0"  # hundredths of a second since the SNMP agent started
+OID_HR_SYSTEM_UPTIME = "1.3.6.1.2.1.25.1.1.0"  # hundredths of a second since the NAS booted
 
 # UCD-SNMP-MIB
 OID_CPU_IDLE = "1.3.6.1.4.1.2021.11.11.0"
