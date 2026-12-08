@@ -276,6 +276,12 @@ class AsustorConfigFlow(ConfigFlow, domain=DOMAIN):
         d = self._conn if user_input is None else {
             **user_input, **(user_input.get(ADVANCED) or {})
         }
+        # Only show an encryption password that differs from the main one. A reused password must stay
+        # empty, otherwise re-authentication keeps the old one after a password change. It is passed as a
+        # suggested value, with an empty default, so that clearing the field really clears it.
+        priv_key = d.get(CONF_PRIV_KEY, "")
+        if priv_key == d.get(CONF_AUTH_KEY):
+            priv_key = ""
         schema = vol.Schema(
             {
                 vol.Required(CONF_USERNAME, default=d.get(CONF_USERNAME, "")): str,
@@ -289,7 +295,9 @@ class AsustorConfigFlow(ConfigFlow, domain=DOMAIN):
                             vol.Required(
                                 CONF_PRIV_PROTOCOL, default=d.get(CONF_PRIV_PROTOCOL, AUTO)
                             ): _protocol_selector([AUTO, *PRIV_PROTOCOLS], "priv_protocol"),
-                            vol.Optional(CONF_PRIV_KEY, default=d.get(CONF_PRIV_KEY, "")): _secret(),
+                            vol.Optional(
+                                CONF_PRIV_KEY, default="", description={"suggested_value": priv_key}
+                            ): _secret(),
                         }
                     ),
                     {"collapsed": True},

@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import DeviceEntry, DeviceInfo
 
 from .const import DOMAIN, PRUNE_AFTER_MISSES
-from .coordinator import AsustorCoordinator
+
+if TYPE_CHECKING:  # the coordinator imports this module
+    from .coordinator import AsustorCoordinator
 
 # coordinator data group -> (device kind used in the identifier, display prefix)
 _CHILD_GROUPS = {
@@ -16,6 +21,15 @@ _CHILD_GROUPS = {
     "interfaces": "if",
     "ups": "ups",
 }
+
+
+def find_device(hass: HomeAssistant, entry_id: str, identifier: str) -> DeviceEntry | None:
+    """Return the registered device with this identifier, if any."""
+    registry = dr.async_get(hass)
+    key = (DOMAIN, identifier)
+    if hasattr(registry, "async_get_device_by_identifier"):  # HA >= 2026.x (async_get_device is deprecated)
+        return registry.async_get_device_by_identifier(key, entry_id)
+    return registry.async_get_device(identifiers={key})
 
 
 def device_info(
@@ -35,17 +49,13 @@ def device_info(
         )
 
     row = coordinator.data[group].get(idx, {})
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{kind}_{idx}")},
-        name=f"{entry.title} {row.get('name', f'{kind} {idx}')}",
-    )
+    # Collect every field first: mutating a DeviceInfo after creation is deprecated.
+    info: dict[str, Any] = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{kind}_{idx}")},
+        "name": f"{entry.title} {row.get('name', f'{kind} {idx}')}",
+    }
     # `via_device` (identifier tuple) is deprecated: link to the parent by registry id.
-    registry = dr.async_get(coordinator.hass)
-    parent_key = (DOMAIN, entry.entry_id)
-    if hasattr(registry, "async_get_device_by_identifier"):  # HA >= 2026.x (async_get_device is deprecated)
-        parent = registry.async_get_device_by_identifier(parent_key, entry.entry_id)
-    else:
-        parent = registry.async_get_device(identifiers={parent_key})
+    parent = find_device(coordinator.hass, entry.entry_id, entry.entry_id)
     if parent is not None:
         info["via_device_id"] = parent.id
     if group == "disks":
@@ -58,7 +68,7 @@ def device_info(
         info["model"] = "Network interface"
     elif group == "ups":
         info["model"] = row.get("name")
-    return info
+    return DeviceInfo(**info)
 
 
 def present_identifiers(entry: ConfigEntry, data: dict) -> set[str]:

@@ -145,6 +145,32 @@ async def test_reauth_updates_v3_credentials(hass, make_entry, fake_snmp):
     assert entry.state is ConfigEntryState.LOADED
 
 
+def _suggested_priv_key(result) -> str:
+    """The value the frontend pre-fills in the encryption password field."""
+    fields = {str(k): v for k, v in result["data_schema"].schema.items()}
+    key = next(k for k in fields["advanced"].schema.schema if str(k) == "priv_key")
+    return key.description["suggested_value"]
+
+
+@pytest.mark.parametrize("sent", [{}, {"priv_key": ""}])
+async def test_reauth_with_a_single_password_updates_the_encryption_password(hass, make_entry, sent):
+    entry = await make_entry({**V3_DATA, "auth_key": "oldpass1234", "priv_key": "oldpass1234"})
+    result = await entry.start_reauth_flow(hass)
+    assert _suggested_priv_key(result) == ""
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {
+        "username": "ha", "auth_key": "newpass1234",
+        "advanced": {"auth_protocol": "sha", "priv_protocol": "aes", **sent}})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+    assert entry.data["auth_key"] == entry.data["priv_key"] == "newpass1234"
+
+
+async def test_reauth_keeps_a_distinct_encryption_password_visible(hass, make_entry):
+    entry = await make_entry(V3_DATA)
+    result = await entry.start_reauth_flow(hass)
+    assert _suggested_priv_key(result) == "privpass12"
+
+
 async def test_options_flow(hass, make_entry):
     entry = await make_entry()
     result = await hass.config_entries.options.async_init(entry.entry_id)

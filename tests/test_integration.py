@@ -13,7 +13,13 @@ from custom_components.asustor.binary_sensor import (
     ups_on_battery,
     volume_problem,
 )
-from custom_components.asustor.const import DOMAIN, OID_AS_ADM_VERSION, OID_HR_STORAGE_SIZE, OID_IF_HC_IN
+from custom_components.asustor.const import (
+    DOMAIN,
+    OID_AS_ADM_VERSION,
+    OID_HR_STORAGE_SIZE,
+    OID_IF_HC_IN,
+    OID_IF_OPER_STATUS,
+)
 from custom_components.asustor.device import prune_stale_devices
 from custom_components.asustor.snmp import SnmpError
 from custom_components.asustor.update import update_available
@@ -176,6 +182,38 @@ async def test_transient_error_in_interface_table_keeps_previous_data(hass, make
     await entry.runtime_data.async_refresh()
     assert entry.runtime_data.last_update_success
     assert entry.runtime_data.data["interfaces"] == before
+
+
+async def test_a_bond_that_goes_down_is_reported_disconnected(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    ents = _entities(hass, entry)
+    assert _state(hass, ents, "ifbond0_connected").state == "on"
+    fake_snmp.set_walk(OID_IF_OPER_STATUS, "4", "i", 2)  # index of bond0 in the recording
+    for _ in range(4):
+        await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, ents, "ifbond0_connected").state == "off"
+    assert await hass.config_entries.async_reload(entry.entry_id)  # e.g. Home Assistant restarts
+    await hass.async_block_till_done()
+    assert _state(hass, ents, "ifbond0_connected").state == "off"
+    assert set(entry.runtime_data.data["interfaces"]) == {"eth0", "eth1", "bond0"}  # unused bonds stay hidden
+
+
+async def test_unread_link_status_is_unknown_rather_than_down(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    ents = _entities(hass, entry)
+    real_walk = fake_snmp.walk
+
+    async def flaky(base):
+        if base == OID_IF_OPER_STATUS:
+            raise SnmpError("timeout")
+        return await real_walk(base)
+
+    fake_snmp.walk = flaky
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    for uid in ("ifeth0_connected", "ifbond0_connected"):
+        assert _state(hass, ents, uid).state == "unknown", uid
 
 
 async def test_ups_creates_a_device_and_binary_sensors(hass, make_entry, fake_snmp):

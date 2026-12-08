@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from . import const as c
 from .const import PRUNE_AFTER_MISSES
+from .device import find_device
 from .snmp import AsustorSnmp, SnmpAuthError, SnmpError, to_int, to_str, to_text
 
 _LOGGER = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             ),
         )
         self.client = client
-        # None = default rule (eth* always, bond* when up); else explicit interface names.
+        # None = default rule (eth* always, bond* once seen up); else explicit interface names.
         self.interface_filter: list[str] | None = entry.options.get(c.CONF_INTERFACES)
         # previous byte counters per interface, to derive throughput: {name: (t, rx, tx)}
         self._prev_counters: dict[str, tuple[float, int | None, int | None]] = {}
@@ -236,20 +237,26 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         out: dict[str, dict[str, Any]] = {}
         for idx, d in descr.items():
             name = to_str(d)
-            up = to_int(oper.get(idx)) == 1
+            status = to_int(oper.get(idx))  # None = not read: unknown, not "down"
+            up = status == 1
             if self.interface_filter is not None:
                 if name not in self.interface_filter:
                     continue
-            elif not (name.startswith("eth") or (name.startswith("bond") and up)):
+            elif not (name.startswith("eth") or (name.startswith("bond") and (up or self._has_device(name)))):
                 continue
             out[name] = {  # keyed by interface name (stable)
                 "name": name,
-                "link": "up" if up else "down",
+                "link": None if status is None else "up" if up else "down",
                 "speed": to_int(speed.get(idx)),
                 "rx": to_int(rx.get(idx)),
                 "tx": to_int(tx.get(idx)),
             }
         return out
+
+    def _has_device(self, interface: str) -> bool:
+        """Whether this interface already has a device: a bond that goes down must stay tracked."""
+        entry_id = self.config_entry.entry_id
+        return find_device(self.hass, entry_id, f"{entry_id}_if_{interface}") is not None
 
     def _with_rates(self, rows: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
         """Add rx_rate / tx_rate (Mbit/s) from the counter delta since the previous poll."""
