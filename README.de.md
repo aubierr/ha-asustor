@@ -173,6 +173,6 @@ Sie decken das Auslesen per SNMP (v2c und v3), Geräte und Entitäten, Binärsen
 
 ## Lizenz
 
-Version 0.1.3 — veröffentlicht unter der [MIT](LICENSE)-Lizenz © 2026 Kévin Aubier.
+Version 0.1.4 — veröffentlicht unter der [MIT](LICENSE)-Lizenz © 2026 Kévin Aubier.
 
 > ASUSTOR und das ASUSTOR-Logo sind Marken ihres Inhabers (ASUSTOR Inc.). Dieses Projekt ist unabhängig und weder mit ASUSTOR verbunden noch von ASUSTOR unterstützt; das Logo dient nur zur Kennzeichnung kompatibler NAS-Geräte.

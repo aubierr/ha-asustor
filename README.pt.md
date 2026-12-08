@@ -173,6 +173,6 @@ Cobrem a leitura SNMP (v2c e v3), dispositivos e entidades, sensores binários, 
 
 ## Licença
 
-Versão 0.1.3 — distribuído sob a licença [MIT](LICENSE) © 2026 Kévin Aubier.
+Versão 0.1.4 — distribuído sob a licença [MIT](LICENSE) © 2026 Kévin Aubier.
 
 > ASUSTOR e o respetivo logótipo são marcas do seu proprietário (ASUSTOR Inc.). Este projeto é independente e não é afiliado nem aprovado pela ASUSTOR; o logótipo é usado apenas para identificar os NAS compatíveis.
