@@ -173,6 +173,6 @@ pytest
 
 ## 许可证
 
-版本 0.1.2 — 以 [MIT](LICENSE) 许可证发布 © 2026 Kévin Aubier。
+版本 0.1.3 — 以 [MIT](LICENSE) 许可证发布 © 2026 Kévin Aubier。
 
 > ASUSTOR 及其标志是其所有者（ASUSTOR Inc.）的商标。本项目为独立项目，与 ASUSTOR 无关联，也未获得 ASUSTOR 的认可；标志仅用于标识兼容的 NAS。
