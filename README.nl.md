@@ -173,6 +173,6 @@ Ze dekken het uitlezen via SNMP (v2c en v3), apparaten en entiteiten, binaire se
 
 ## Licentie
 
-Versie 0.1.4 — uitgebracht onder de [MIT](LICENSE)-licentie © 2026 Kévin Aubier.
+Versie 0.1.5 — uitgebracht onder de [MIT](LICENSE)-licentie © 2026 Kévin Aubier.
 
 > ASUSTOR en het logo zijn handelsmerken van de eigenaar (ASUSTOR Inc.). Dit project is onafhankelijk en niet verbonden aan of goedgekeurd door ASUSTOR; het logo wordt alleen gebruikt om compatibele NAS-apparaten aan te duiden.
