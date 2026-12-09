@@ -132,3 +132,74 @@ async def test_host_is_resolved_again_after_a_failed_request(monkeypatch):
 async def test_transport_follows_the_address_family(host, family):
     client = AsustorSnmp(object(), host, 161, object())
     assert type(await client._transport()).__name__ == family
+
+
+def _walker(rows, calls, name, error=None):
+    """Fake bulk_walk_cmd / walk_cmd: yields the rows once (or an error indication)."""
+
+    async def gen(*args, **kwargs):
+        calls.append(name)
+        if error is not None:
+            yield error, None, 0, []
+            return
+        yield None, None, 0, [(f"1.3.6.1.9.{i}", Integer32(v)) for i, v in rows]
+        yield None, None, 0, [("1.3.6.1.99.1", Integer32(0))]  # first row beyond the subtree
+
+    return gen
+
+
+async def test_walk_uses_getbulk_and_ignores_rows_outside_the_subtree(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(snmp_module, "UdpTransportTarget", _FakeTarget)
+    monkeypatch.setattr(snmp_module, "bulk_walk_cmd", _walker([(1, 10), (2, 20)], calls, "bulk"))
+    monkeypatch.setattr(snmp_module, "walk_cmd", _walker([], calls, "next"))
+    client = AsustorSnmp(object(), "192.0.2.1", 161, object())
+    out = await client.walk("1.3.6.1.9")
+    assert {k: int(v) for k, v in out.items()} == {"1": 10, "2": 20}
+    assert calls == ["bulk"]
+
+
+async def test_walk_falls_back_to_getnext_when_the_agent_has_no_getbulk(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(snmp_module, "UdpTransportTarget", _FakeTarget)
+    monkeypatch.setattr(snmp_module, "bulk_walk_cmd", _walker([], calls, "bulk", error="requestTimedOut"))
+    monkeypatch.setattr(snmp_module, "walk_cmd", _walker([(1, 10)], calls, "next"))
+    client = AsustorSnmp(object(), "192.0.2.1", 161, object())
+    assert {k: int(v) for k, v in (await client.walk("1.3.6.1.9")).items()} == {"1": 10}
+    await client.walk("1.3.6.1.9")
+    assert calls == ["bulk", "next", "next"]  # bulk is not tried again
+
+
+async def test_a_walk_failing_both_ways_keeps_getbulk_enabled(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(snmp_module, "UdpTransportTarget", _FakeTarget)
+    monkeypatch.setattr(snmp_module, "bulk_walk_cmd", _walker([], calls, "bulk", error="requestTimedOut"))
+    monkeypatch.setattr(snmp_module, "walk_cmd", _walker([], calls, "next", error="requestTimedOut"))
+    client = AsustorSnmp(object(), "192.0.2.1", 161, object())
+    with pytest.raises(SnmpError):
+        await client.walk("1.3.6.1.9")
+    assert client._bulk  # the NAS was simply unreachable
+
+
+async def test_getbulk_errors_after_a_success_are_not_retried(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(snmp_module, "UdpTransportTarget", _FakeTarget)
+    monkeypatch.setattr(snmp_module, "bulk_walk_cmd", _walker([(1, 10)], calls, "bulk"))
+    client = AsustorSnmp(object(), "192.0.2.1", 161, object())
+    await client.walk("1.3.6.1.9")
+    monkeypatch.setattr(snmp_module, "bulk_walk_cmd", _walker([], calls, "bulk", error="requestTimedOut"))
+    monkeypatch.setattr(snmp_module, "walk_cmd", _walker([(1, 10)], calls, "next"))
+    with pytest.raises(SnmpError):
+        await client.walk("1.3.6.1.9")
+    assert calls == ["bulk", "bulk"]
+
+
+async def test_credential_errors_are_not_retried_with_getnext(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(snmp_module, "UdpTransportTarget", _FakeTarget)
+    monkeypatch.setattr(snmp_module, "bulk_walk_cmd", _walker([], calls, "bulk", error="Wrong SNMP PDU digest"))
+    monkeypatch.setattr(snmp_module, "walk_cmd", _walker([], calls, "next"))
+    client = AsustorSnmp(object(), "192.0.2.1", 161, object())
+    with pytest.raises(SnmpAuthError):
+        await client.walk("1.3.6.1.9")
+    assert calls == ["bulk"]

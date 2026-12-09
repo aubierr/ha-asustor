@@ -52,6 +52,7 @@ class FakeSnmp:
         self.error: Exception | None = None  # raised by every request when set
         self.auth: Any = None  # credentials the integration built (CommunityData / UsmUserData)
         self.requests = 0
+        self.walked: list[str] = []  # base OID of every walk requested
         self.timeouts: list = []  # timeout passed by each client the integration created
         self.v3_accepts: tuple[str, str] | None = None  # (auth, priv) the fake agent accepts, or None = any
 
@@ -61,7 +62,17 @@ class FakeSnmp:
 
     async def walk(self, base: str) -> dict[str, Any]:
         self._check()
-        return {k: _decode(v) for k, v in self.walks.get(base, {}).items()}
+        self.walked.append(base)
+        if base in self.walks:
+            return {k: _decode(v) for k, v in self.walks[base].items()}
+        # A whole-table walk: the recording holds one subtree per column ("<table>.<col>").
+        prefix = base + "."
+        return {
+            f"{oid[len(prefix):]}.{idx}": _decode(v)
+            for oid, rows in self.walks.items()
+            if oid.startswith(prefix)
+            for idx, v in rows.items()
+        }
 
     def _check(self) -> None:
         self.requests += 1

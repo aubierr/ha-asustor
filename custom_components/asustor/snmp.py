@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Mapping
+import logging
 from typing import Any
 
 from pysnmp.error import PySnmpError
@@ -30,6 +31,7 @@ from pysnmp.hlapi.v3arch.asyncio import (
     usmHMACSHAAuthProtocol,
     usmNoAuthProtocol,
     usmNoPrivProtocol,
+    bulk_walk_cmd,
     walk_cmd,
 )
 
@@ -44,6 +46,8 @@ from .const import (
     SNMP_V2C,
     SNMP_V3,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 AUTH_PROTOCOLS = {
     "none": usmNoAuthProtocol,
@@ -116,6 +120,8 @@ def _raise_indication(err_ind: Any) -> None:
 
 MAX_CONCURRENT_REQUESTS = 4
 MAX_OIDS_PER_GET = 8  # varbinds per GET PDU
+MAX_REPETITIONS = 20  # rows requested per GETBULK; the agent may return fewer
+_NO_VALUE = ("NoSuchObject", "NoSuchInstance", "EndOfMibView")
 
 
 class AsustorSnmp:
@@ -140,6 +146,8 @@ class AsustorSnmp:
         self._ctx = ContextData()
         # NAS agents are fragile: cap the number of requests in flight at once.
         self._gate = asyncio.Semaphore(MAX_CONCURRENT_REQUESTS)
+        self._bulk = True  # walk with GETBULK; False once the agent proved it only speaks GETNEXT
+        self._bulk_ok = False  # a GETBULK walk has succeeded at least once
 
     async def _transport(self) -> UdpTransportTarget | Udp6TransportTarget:
         """IPv4 when the host has an IPv4 address, else IPv6 (literal address or AAAA-only name)."""
@@ -186,37 +194,62 @@ class AsustorSnmp:
             raise
         out: dict[str, Any] = {}
         for oid, val in var_binds:
-            if val.__class__.__name__ in ("NoSuchObject", "NoSuchInstance", "EndOfMibView"):
+            if val.__class__.__name__ in _NO_VALUE:
                 continue
             out[str(oid)] = val
         return out
 
     async def walk(self, base: str) -> dict[str, Any]:
-        """Walk a subtree; returns {index_suffix: value}."""
-        out: dict[str, Any] = {}
-        prefix = base + "."
+        """Walk a subtree; returns {index_suffix: value}.
+
+        Uses GETBULK (up to MAX_REPETITIONS rows per round trip) instead of one GETNEXT per row.
+        If the very first bulk walk fails, the walk is retried with GETNEXT, and when that works
+        the client sticks to GETNEXT: the agent does not support GETBULK.
+        """
         try:
             transport = await self._transport()
             async with self._gate:
-                async for err_ind, err_stat, _idx, var_binds in walk_cmd(
-                    self._engine,
-                    self._auth,
-                    transport,
-                    self._ctx,
-                    ObjectType(ObjectIdentity(base)),
-                    lexicographicMode=False,
-                ):
-                    if err_ind:
-                        _raise_indication(err_ind)
-                    if err_stat:
-                        raise SnmpError(err_stat.prettyPrint())
-                    for oid, val in var_binds:
-                        s = str(oid)
-                        if s.startswith(prefix):
-                            out[s[len(prefix):]] = val
+                if not self._bulk:
+                    return await self._walk(transport, base, bulk=False)
+                try:
+                    out = await self._walk(transport, base, bulk=True)
+                except SnmpAuthError:
+                    raise
+                except SnmpError as err:
+                    if self._bulk_ok:
+                        raise
+                    _LOGGER.debug("GETBULK walk of %s failed (%s), trying GETNEXT", base, err)
+                    out = await self._walk(transport, base, bulk=False)  # raises if that fails too
+                    self._bulk = False
+                else:
+                    self._bulk_ok = True
+                return out
         except SnmpError:
             self._target = None  # re-resolve the host on the next request (its IP may have changed)
             raise
+
+    async def _walk(self, transport: Any, base: str, *, bulk: bool) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        prefix = base + "."
+        target = ObjectType(ObjectIdentity(base))
+        if bulk:
+            rows = bulk_walk_cmd(
+                self._engine, self._auth, transport, self._ctx, 0, MAX_REPETITIONS, target,
+                lexicographicMode=False,
+            )
+        else:
+            rows = walk_cmd(
+                self._engine, self._auth, transport, self._ctx, target, lexicographicMode=False
+            )
+        async for err_ind, err_stat, _idx, var_binds in rows:
+            if err_ind:
+                _raise_indication(err_ind)
+            if err_stat:
+                raise SnmpError(err_stat.prettyPrint())
+            for oid, val in var_binds:
+                s = str(oid)
+                if s.startswith(prefix) and val.__class__.__name__ not in _NO_VALUE:
+                    out[s[len(prefix):]] = val
         return out
 
 

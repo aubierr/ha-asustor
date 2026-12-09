@@ -90,20 +90,34 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Walk several independent subtrees concurrently (the client caps requests in flight)."""
         return list(await asyncio.gather(*(self._safe_walk(o) for o in oids)))
 
-    async def _walk_table(self, group: str, *oids: str) -> list[dict[str, Any]] | None:
-        """Walk the columns of a table; None means "keep the previous rows" after a failed read.
+    @staticmethod
+    def _columns(rows: dict[str, Any], table: str, oids: tuple[str, ...]) -> list[dict[str, Any]]:
+        """Split a whole-table walk ({"col.idx": value}) into {idx: value} for each column OID."""
+        by_col: dict[str, dict[str, Any]] = {}
+        for key, val in rows.items():
+            col, _, idx = key.partition(".")
+            by_col.setdefault(col, {})[idx] = val
+        return [by_col.get(oid[len(table) + 1 :], {}) for oid in oids]
+
+    async def _safe_table(self, table: str, *oids: str) -> list[dict[str, Any]]:
+        """Walk a small table in one go, returning the requested columns ({} when unreadable)."""
+        return self._columns(await self._safe_walk(table), table, oids)
+
+    async def _walk_table(self, group: str, table: str, *oids: str) -> list[dict[str, Any]] | None:
+        """Walk a small table in one request; None means "keep the previous rows" after a failure.
 
         A failed read must not blank the entities or look like removed hardware, so the previous
-        rows are kept for a couple of polls before the partial or empty result is trusted.
+        rows are kept for a couple of polls before the empty result is trusted.
         """
-        walked = await asyncio.gather(*(self._try_walk(o) for o in oids))
-        if any(w is None for w in walked):
+        rows = await self._try_walk(table)
+        if rows is None:
             self._failures[group] = self._failures.get(group, 0) + 1
             if self._failures[group] < PRUNE_AFTER_MISSES and self.data and group in self.data:
                 return None
+            rows = {}
         else:
             self._failures[group] = 0
-        return [w or {} for w in walked]
+        return self._columns(rows, table, oids)
 
     async def _fetch(self) -> dict[str, Any]:
         started = time.monotonic()
@@ -192,15 +206,15 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return {k: {"speed": to_int(v)} for k, v in walked.items()}
 
     async def _temps(self) -> dict[str, dict[str, Any]]:
-        cpu, sys_ = await self._safe_walks(c.OID_AS_CPU_TEMP_TABLE, c.OID_AS_SYS_TEMP_TABLE)
+        cpu, sys_ = await self._safe_table(c.OID_AS_TEMP_TABLE, c.OID_AS_CPU_TEMP_TABLE, c.OID_AS_SYS_TEMP_TABLE)
         return {
             idx: {"cpu": to_int(cpu.get(idx)), "system": to_int(sys_.get(idx))}
             for idx in sorted(set(cpu) | set(sys_))
         }
 
     async def _networks(self) -> dict[str, dict[str, Any]]:
-        names, mac, v4, v6, sent, recv = await self._safe_walks(
-            c.OID_AS_NET_NAME, c.OID_AS_NET_MAC, c.OID_AS_NET_IPV4, c.OID_AS_NET_IPV6,
+        names, mac, v4, v6, sent, recv = await self._safe_table(
+            c.OID_AS_NET_TABLE, c.OID_AS_NET_NAME, c.OID_AS_NET_MAC, c.OID_AS_NET_IPV4, c.OID_AS_NET_IPV6,
             c.OID_AS_NET_SENT, c.OID_AS_NET_RECEIVED,
         )
         out: dict[str, dict[str, Any]] = {}
@@ -222,7 +236,9 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 c.OID_HR_STORAGE_TYPE, c.OID_HR_STORAGE_DESCR, c.OID_HR_STORAGE_UNITS,
                 c.OID_HR_STORAGE_SIZE, c.OID_HR_STORAGE_USED,
             ))),
-            self._safe_walks(c.OID_AS_VOLUME_STATUS, c.OID_AS_VOLUME_LEVEL, c.OID_AS_VOLUME_FS),
+            self._safe_table(
+                c.OID_AS_VOLUME_TABLE, c.OID_AS_VOLUME_STATUS, c.OID_AS_VOLUME_LEVEL, c.OID_AS_VOLUME_FS
+            ),
         )
         out: dict[str, dict[str, Any]] = {}
         for idx, t in types.items():
@@ -299,6 +315,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _disks(self) -> dict[str, dict[str, Any]]:
         walked = await self._walk_table(
             "disks",
+            c.OID_AS_DISK_TABLE,
             c.OID_AS_DISK_TEMP, c.OID_AS_DISK_HEALTH, c.OID_AS_DISK_SMART, c.OID_AS_DISK_MODEL,
             c.OID_AS_DISK_NAME, c.OID_AS_DISK_TYPE, c.OID_AS_DISK_SIZE,
         )
@@ -332,7 +349,9 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return out
 
     async def _ups(self) -> dict[str, dict[str, Any]]:
-        walked = await self._walk_table("ups", *(f"{c.OID_AS_UPS}.{col}" for col in c.UPS_COLUMNS.values()))
+        walked = await self._walk_table(
+            "ups", c.OID_AS_UPS, *(f"{c.OID_AS_UPS}.{col}" for col in c.UPS_COLUMNS.values())
+        )
         if walked is None:
             return self.data["ups"]
         cols = dict(zip(c.UPS_COLUMNS, walked, strict=True))

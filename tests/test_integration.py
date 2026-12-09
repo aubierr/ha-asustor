@@ -152,6 +152,15 @@ async def test_counter_reset_skips_one_sample(hass, make_entry, fake_snmp):
     assert entry.runtime_data.data["interfaces"]["eth0"]["rx_rate"] is None
 
 
+async def test_small_asustor_tables_are_read_with_one_walk_each(hass, make_entry, fake_snmp):
+    await make_entry()
+    walked = fake_snmp.walked
+    for table in (DISK_TABLE, UPS, "1.3.6.1.4.1.44738.3.1.1", "1.3.6.1.4.1.44738.5.1.1", "1.3.6.1.4.1.44738.2.5.1"):
+        assert walked.count(table) == 1, table
+    assert not any(w.startswith(DISK_TABLE + ".") or w.startswith(UPS + ".") for w in walked)
+    assert len(walked) <= 20  # was 43 walks per poll before small tables were read whole
+
+
 async def test_options_limit_interfaces_and_interval(hass, make_entry):
     entry = await make_entry(options={"scan_interval": 30, "interfaces": ["eth1"]})
     assert entry.runtime_data.update_interval.total_seconds() == 30
