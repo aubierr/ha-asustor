@@ -38,6 +38,8 @@ OID_MEM_TOTAL = "1.3.6.1.4.1.2021.4.5.0"  # kB
 OID_MEM_AVAIL = "1.3.6.1.4.1.2021.4.6.0"
 OID_MEM_BUFFER = "1.3.6.1.4.1.2021.4.14.0"
 OID_MEM_CACHED = "1.3.6.1.4.1.2021.4.15.0"
+# hrStorageSize of net-snmp's fixed "Available memory" row: the kernel's MemAvailable, kB.
+OID_HR_MEM_AVAILABLE = "1.3.6.1.2.1.25.2.3.1.5.11"
 
 # HOST-RESOURCES-MIB hrStorageTable
 OID_HR_STORAGE_TYPE = "1.3.6.1.2.1.25.2.3.1.2"

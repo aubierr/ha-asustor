@@ -126,6 +126,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 c.OID_SYS_UPTIME, c.OID_HR_SYSTEM_UPTIME, c.OID_CPU_IDLE,
                 c.OID_LOAD_1, c.OID_LOAD_5, c.OID_LOAD_15,
                 c.OID_MEM_TOTAL, c.OID_MEM_AVAIL, c.OID_MEM_BUFFER, c.OID_MEM_CACHED,
+                c.OID_HR_MEM_AVAILABLE,
                 c.OID_MEM_SWAP_TOTAL, c.OID_MEM_SWAP_AVAIL,
                 c.OID_AS_MODEL, c.OID_AS_ADM_VERSION, c.OID_AS_SERIAL, c.OID_AS_BIOS,
                 *_TEXT_OIDS.values(),
@@ -147,15 +148,16 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             uptime = to_int(raw.get(c.OID_SYS_UPTIME))
         if uptime is not None:
             system["uptime"] = uptime // 100
-        if (v := to_int(raw.get(c.OID_CPU_IDLE))) is not None:
-            system["cpu_usage"] = max(0, 100 - v)
         for key, oid in (("load_1", c.OID_LOAD_1), ("load_5", c.OID_LOAD_5), ("load_15", c.OID_LOAD_15)):
             if (v := to_int(raw.get(oid))) is not None:
                 system[key] = v / 100
         total = to_int(raw.get(c.OID_MEM_TOTAL))
-        avail = to_int(raw.get(c.OID_MEM_AVAIL))
-        if total and avail is not None:
+        # The kernel's own estimate when the agent has it. Adding up free + buffers + cached
+        # overstates it: "cached" includes shared memory, which cannot be reclaimed.
+        free = to_int(raw.get(c.OID_HR_MEM_AVAILABLE))
+        if not free and (avail := to_int(raw.get(c.OID_MEM_AVAIL))) is not None:
             free = avail + (to_int(raw.get(c.OID_MEM_BUFFER)) or 0) + (to_int(raw.get(c.OID_MEM_CACHED)) or 0)
+        if total and free is not None:
             system["memory_total"] = round(total / 1024 / 1024, 2)  # GiB
             system["memory_available"] = round(free / 1024 / 1024, 2)
             system["memory_usage"] = round(max(0, 100 * (total - free) / total), 1)
@@ -192,6 +194,13 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data[key] = res
         if "interfaces" not in stale:
             data["interfaces"] = self._with_rates(data["interfaces"])
+        # Average of the per-core values, which are what ADM shows; UCD's idle figure is
+        # sampled over a different period and disagrees with them.
+        cores = [cpu["usage"] for cpu in data["cpus"].values() if cpu["usage"] is not None]
+        if cores:
+            system["cpu_usage"] = round(sum(cores) / len(cores), 1)
+        elif (v := to_int(raw.get(c.OID_CPU_IDLE))) is not None:
+            system["cpu_usage"] = max(0, 100 - v)
         data["system"] = system
         self.last_poll_duration = round(time.monotonic() - started, 2)
         _LOGGER.debug("ASUSTOR poll took %.2f s", self.last_poll_duration)
