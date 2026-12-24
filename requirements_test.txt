@@ -1,3 +1,5 @@
 pytest-homeassistant-custom-component
 pysnmp>=7.1.0
 cryptography
+# Unpinned dependency of Home Assistant; newer majors break the test plugin above.
+habluetooth<8
