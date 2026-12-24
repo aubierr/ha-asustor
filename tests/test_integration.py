@@ -17,9 +17,11 @@ from custom_components.asustor.binary_sensor import (
 from custom_components.asustor.const import (
     DOMAIN,
     OID_AS_ADM_VERSION,
+    OID_AS_CPU_USAGE,
     OID_DISKIO_DEVICE,
     OID_DISKIO_READ,
     OID_DISKIO_WRITE,
+    OID_HR_MEM_AVAILABLE,
     OID_HR_SYSTEM_UPTIME,
     OID_HR_STORAGE_SIZE,
     OID_IF_HC_IN,
@@ -56,7 +58,9 @@ async def test_setup_and_unload(hass, make_entry):
 
 async def test_coordinator_data_matches_the_recorded_nas(hass, make_entry):
     data = (await make_entry()).runtime_data.data
-    assert data["system"]["cpu_usage"] == 6  # 94 % idle in the recording
+    assert data["system"]["cpu_usage"] == 3  # both cores at 3 %
+    assert data["system"]["memory_available"] == pytest.approx(6.2, abs=0.01)
+    assert data["system"]["memory_usage"] == pytest.approx(17.8, abs=0.1)
     assert data["system"]["memory_total"] == pytest.approx(7.54, abs=0.01)
     assert data["temps"]["1"] == {"cpu": 45, "system": 38}
     assert data["fans"]["1"]["speed"] == 1123
@@ -67,6 +71,21 @@ async def test_coordinator_data_matches_the_recorded_nas(hass, make_entry):
     assert {i["name"] for i in data["interfaces"].values()} == {"eth0", "eth1", "bond0"}
     assert data["ups"] == {}  # the recorded NAS has no UPS; the phantom row must be ignored
     assert data["networks"]["1"]["ipv4"] == "192.0.2.18"
+
+
+async def test_cpu_usage_is_the_average_of_the_cores(hass, make_entry, fake_snmp):
+    fake_snmp.set_walk(OID_AS_CPU_USAGE, "0", "i", 8)
+    fake_snmp.set_walk(OID_AS_CPU_USAGE, "1", "i", 13)
+    data = (await make_entry()).runtime_data.data
+    assert data["system"]["cpu_usage"] == 10.5
+
+
+async def test_cpu_and_memory_fall_back_to_the_ucd_values(hass, make_entry, fake_snmp):
+    del fake_snmp.walks[OID_AS_CPU_USAGE]
+    del fake_snmp.gets[OID_HR_MEM_AVAILABLE]
+    system = (await make_entry()).runtime_data.data["system"]
+    assert system["cpu_usage"] == 6  # 94 % idle in the recording
+    assert system["memory_usage"] == pytest.approx(9.5, abs=0.1)  # free + buffers + cached
 
 
 async def test_devices_are_grouped_and_linked_to_the_nas(hass, make_entry):
