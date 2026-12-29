@@ -153,6 +153,7 @@ Plik MIB można pobrać w ADM (Usługi → SNMP).
 - **„Nieprawidłowe dane logowania” w v3**: sprawdź nazwę użytkownika i hasło ustawione w ADM (co najmniej 8 znaków). Ponieważ protokoły są wykrywane automatycznie, ten komunikat powodują wyłącznie błędne dane logowania.
 - **Teksty formularza są po angielsku lub nieaktualne**: uruchom ponownie Home Assistant po aktualizacji i przeładuj stronę (Ctrl+F5).
 - **Brak czujnika**: Twój model może nie udostępniać odpowiedniego OID (zobacz Zgodność).
+- **Użycie procesora różni się od ADM**: czujnik ogólny podaje średnią od poprzedniego odczytu, a ADM pokazuje wartość niemal chwilową. Porównaj go z trendem na wykresie ADM.
 
 ## Współtworzenie
 

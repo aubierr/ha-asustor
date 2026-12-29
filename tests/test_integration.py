@@ -28,8 +28,9 @@ from custom_components.asustor.const import (
     OID_IF_OPER_STATUS,
     OID_SYS_UPTIME,
 )
+from custom_components.asustor.coordinator import _CPU_RAW_OIDS
 from custom_components.asustor.device import prune_stale_devices
-from custom_components.asustor.snmp import SnmpError
+from custom_components.asustor.snmp import MAX_OIDS_PER_GET, SnmpError
 from custom_components.asustor.update import update_available
 
 from .conftest import V2C_DATA, V3_DATA
@@ -73,7 +74,51 @@ async def test_coordinator_data_matches_the_recorded_nas(hass, make_entry):
     assert data["networks"]["1"]["ipv4"] == "192.0.2.18"
 
 
-async def test_cpu_usage_is_the_average_of_the_cores(hass, make_entry, fake_snmp):
+def _set_cpu_ticks(fake_snmp, user, nice, system, idle, wait):
+    for oid, value in zip(_CPU_RAW_OIDS, (user, nice, system, idle, wait), strict=True):
+        fake_snmp.set_get(oid, "u", value)
+
+
+async def test_cpu_usage_is_the_average_since_the_previous_poll(hass, make_entry, fake_snmp):
+    _set_cpu_ticks(fake_snmp, 1000, 10, 500, 90000, 100)
+    fake_snmp.set_walk(OID_AS_CPU_USAGE, "0", "i", 60)  # a spike must not show in the overall usage
+    coordinator = (await make_entry()).runtime_data
+    assert coordinator.data["system"]["cpu_usage"] == 6  # no previous poll yet: 94 % idle
+
+    _set_cpu_ticks(fake_snmp, 1060, 15, 530, 90875, 130)  # 95 busy ticks out of 1000, 30 waiting for I/O
+    await coordinator.async_refresh()
+    assert coordinator.data["system"]["cpu_usage"] == 9.5
+    assert coordinator.data["cpus"]["0"]["usage"] == 60
+
+    await coordinator.async_refresh()  # the agent has not updated its counters
+    assert coordinator.data["system"]["cpu_usage"] == 6
+
+
+async def test_cpu_usage_skips_one_sample_when_the_counters_restart(hass, make_entry, fake_snmp):
+    _set_cpu_ticks(fake_snmp, 1000, 10, 500, 90000, 100)
+    coordinator = (await make_entry()).runtime_data
+    _set_cpu_ticks(fake_snmp, 100, 0, 50, 2000, 10)
+    await coordinator.async_refresh()
+    assert coordinator.data["system"]["cpu_usage"] == 6
+    _set_cpu_ticks(fake_snmp, 150, 0, 100, 2900, 10)
+    await coordinator.async_refresh()
+    assert coordinator.data["system"]["cpu_usage"] == 10
+
+
+async def test_cpu_ticks_are_requested_in_a_single_pdu(hass, make_entry, fake_snmp):
+    requested = []
+    original = fake_snmp.get
+
+    async def spy(oids):
+        requested.append(oids)
+        return await original(oids)
+
+    fake_snmp.get = spy
+    await make_entry()
+    assert any(set(_CPU_RAW_OIDS) <= set(oids[:MAX_OIDS_PER_GET]) for oids in requested)
+
+
+async def test_cpu_usage_without_tick_counters_is_the_average_of_the_cores(hass, make_entry, fake_snmp):
     fake_snmp.set_walk(OID_AS_CPU_USAGE, "0", "i", 8)
     fake_snmp.set_walk(OID_AS_CPU_USAGE, "1", "i", 13)
     data = (await make_entry()).runtime_data.data

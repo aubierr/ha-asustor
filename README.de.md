@@ -153,6 +153,7 @@ Die MIB-Datei kann in ADM heruntergeladen werden (Dienste → SNMP).
 - **„Ungültige Zugangsdaten“ bei v3**: Prüfen Sie Benutzername und Passwort in ADM (mindestens 8 Zeichen). Da die Protokolle automatisch erkannt werden, wird diese Meldung nur durch falsche Zugangsdaten ausgelöst.
 - **Formulartexte sind auf Englisch oder veraltet**: Starten Sie Home Assistant nach dem Update neu und laden Sie die Seite neu (Strg+F5).
 - **Sensor fehlt**: Ihr Modell stellt die entsprechende OID möglicherweise nicht bereit (siehe Kompatibilität).
+- **CPU-Auslastung weicht von ADM ab**: Der Gesamtsensor zeigt den Durchschnitt seit der letzten Abfrage, ADM dagegen einen nahezu aktuellen Momentanwert. Vergleichen Sie ihn mit dem Verlauf des ADM-Diagramms.
 
 ## Mitwirken
 

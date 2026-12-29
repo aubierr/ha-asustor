@@ -31,6 +31,12 @@ OID_HR_SYSTEM_UPTIME = "1.3.6.1.2.1.25.1.1.0"  # hundredths of a second since th
 
 # UCD-SNMP-MIB
 OID_CPU_IDLE = "1.3.6.1.4.1.2021.11.11.0"
+# ssCpuRaw*: cumulative CPU ticks over all cores, Counter32
+OID_CPU_RAW_USER = "1.3.6.1.4.1.2021.11.50.0"
+OID_CPU_RAW_NICE = "1.3.6.1.4.1.2021.11.51.0"
+OID_CPU_RAW_SYSTEM = "1.3.6.1.4.1.2021.11.52.0"
+OID_CPU_RAW_IDLE = "1.3.6.1.4.1.2021.11.53.0"
+OID_CPU_RAW_WAIT = "1.3.6.1.4.1.2021.11.54.0"
 OID_LOAD_1 = "1.3.6.1.4.1.2021.10.1.5.1"  # x100
 OID_LOAD_5 = "1.3.6.1.4.1.2021.10.1.5.2"
 OID_LOAD_15 = "1.3.6.1.4.1.2021.10.1.5.3"

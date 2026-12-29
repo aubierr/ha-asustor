@@ -28,6 +28,9 @@ _TEXT_OIDS = {
     "cpu_model": c.OID_AS_CPU_MODEL,
 }
 
+_CPU_RAW_OIDS = (
+    c.OID_CPU_RAW_USER, c.OID_CPU_RAW_NICE, c.OID_CPU_RAW_SYSTEM, c.OID_CPU_RAW_IDLE, c.OID_CPU_RAW_WAIT,
+)
 
 # Tables read without _safe_walk: on a transient error their previous value is kept.
 _KEEP_ON_ERROR = {"volumes", "interfaces"}
@@ -51,6 +54,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.interface_filter: list[str] | None = entry.options.get(c.CONF_INTERFACES)
         # previous byte counters per interface, to derive throughput: {name: (t, rx, tx)}
         self._prev_counters: dict[str, tuple[float, int | None, int | None]] = {}
+        self._prev_cpu_ticks: dict[str, int] | None = None  # same, for the overall CPU usage
         self.model: str | None = None
         self.sw_version: str | None = None
         self.hw_version: str | None = None
@@ -123,6 +127,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         started = time.monotonic()
         raw = await self.client.get(
             [
+                *_CPU_RAW_OIDS,  # first, so that one PDU carries them all: they must be read together
                 c.OID_SYS_UPTIME, c.OID_HR_SYSTEM_UPTIME, c.OID_CPU_IDLE,
                 c.OID_LOAD_1, c.OID_LOAD_5, c.OID_LOAD_15,
                 c.OID_MEM_TOTAL, c.OID_MEM_AVAIL, c.OID_MEM_BUFFER, c.OID_MEM_CACHED,
@@ -194,17 +199,37 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             data[key] = res
         if "interfaces" not in stale:
             data["interfaces"] = self._with_rates(data["interfaces"])
-        # Average of the per-core values, which are what ADM shows; UCD's idle figure is
-        # sampled over a different period and disagrees with them.
-        cores = [cpu["usage"] for cpu in data["cpus"].values() if cpu["usage"] is not None]
-        if cores:
-            system["cpu_usage"] = round(sum(cores) / len(cores), 1)
-        elif (v := to_int(raw.get(c.OID_CPU_IDLE))) is not None:
-            system["cpu_usage"] = max(0, 100 - v)
+        if (usage := self._cpu_usage(raw, data["cpus"])) is not None:
+            system["cpu_usage"] = usage
         data["system"] = system
         self.last_poll_duration = round(time.monotonic() - started, 2)
         _LOGGER.debug("ASUSTOR poll took %.2f s", self.last_poll_duration)
         return data
+
+    def _cpu_usage(self, raw: dict[str, Any], cpus: dict[str, dict[str, Any]]) -> float | None:
+        """Overall CPU usage: the average since the previous poll, from the cumulative tick counters.
+
+        The per-core values are near-instantaneous: a brief spike caught by a poll would be shown
+        until the next one. They are only averaged when the agent has no tick counters.
+        """
+        ticks = {oid: v for oid in _CPU_RAW_OIDS if (v := to_int(raw.get(oid))) is not None}
+        has_ticks = len(ticks) == len(_CPU_RAW_OIDS)
+        if has_ticks:
+            prev, self._prev_cpu_ticks = self._prev_cpu_ticks, ticks
+            if prev is not None:
+                deltas = {oid: ticks[oid] - prev[oid] for oid in _CPU_RAW_OIDS}
+                total = sum(deltas.values())
+                # a negative delta means a counter wrapped or the NAS rebooted: skip one sample
+                if total > 0 and min(deltas.values()) >= 0:
+                    # waiting for the disks is not CPU usage (an AS5202T's per-core values are closer without it)
+                    unused = deltas[c.OID_CPU_RAW_IDLE] + deltas[c.OID_CPU_RAW_WAIT]
+                    return round(100 * (total - unused) / total, 1)
+        idle = to_int(raw.get(c.OID_CPU_IDLE))
+        average = None if idle is None else max(0, 100 - idle)  # the agent's own one-minute average
+        if has_ticks and average is not None:
+            return average
+        cores = [cpu["usage"] for cpu in cpus.values() if cpu["usage"] is not None]
+        return round(sum(cores) / len(cores), 1) if cores else average
 
     async def _cpus(self) -> dict[str, dict[str, Any]]:
         walked = await self._safe_walk(c.OID_AS_CPU_USAGE)

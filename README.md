@@ -153,6 +153,7 @@ The MIB file can be downloaded from ADM (Services → SNMP).
 - **"Invalid credentials" with v3**: check the user name and password set in ADM (at least 8 characters). Since the protocols are detected automatically, only wrong credentials cause this message.
 - **Form texts are in English or outdated**: restart Home Assistant after the update, then reload the page (Ctrl+F5).
 - **Missing sensor**: your model may not expose the matching OID (see Compatibility).
+- **CPU usage differs from ADM**: the overall sensor is the average since the previous poll, while ADM shows a near-instant value. Compare it with the trend of ADM's graph.
 
 ## Contributing
 

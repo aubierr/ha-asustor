@@ -153,6 +153,7 @@ O arquivo MIB pode ser baixado no ADM (Serviços → SNMP).
 - **"Credenciais inválidas" no v3**: verifique o nome de usuário e a senha configurados no ADM (mínimo de 8 caracteres). Como os protocolos são detectados automaticamente, só credenciais erradas causam essa mensagem.
 - **Os textos do formulário estão em inglês ou desatualizados**: reinicie o Home Assistant após a atualização e recarregue a página (Ctrl+F5).
 - **Sensor ausente**: talvez o seu modelo não exponha o OID correspondente (veja Compatibilidade).
+- **O uso de CPU difere do ADM**: o sensor geral mostra a média desde a leitura anterior, enquanto o ADM mostra um valor quase instantâneo. Compare-o com a tendência do gráfico do ADM.
 
 ## Contribuir
 
