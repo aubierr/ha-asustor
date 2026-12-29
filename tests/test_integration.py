@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import patch
+
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.asustor.binary_sensor import (
@@ -17,6 +21,7 @@ from custom_components.asustor.binary_sensor import (
 from custom_components.asustor.const import (
     DOMAIN,
     OID_AS_ADM_VERSION,
+    OID_AS_SERIAL,
     OID_AS_CPU_USAGE,
     OID_DISKIO_DEVICE,
     OID_DISKIO_READ,
@@ -206,6 +211,29 @@ async def test_throughput_is_computed_from_counter_deltas(hass, make_entry, fake
     rate = float(_state(hass, ents, "ifeth0_rx_rate").state)
     assert rate > 0
     assert _state(hass, ents, "ifeth0_rx_rate").attributes["unit_of_measurement"] == "Mbit/s"
+
+
+async def test_throughput_uses_the_time_the_counters_were_read(hass, make_entry, fake_snmp):
+    """A poll that drags on after reading the counters must not lower the throughput."""
+    entry = await make_entry()
+    clock = [1000.0]
+    real_walk = fake_snmp.walk
+    delay = 0
+
+    async def slow(base):
+        if base == "1.3.6.1.2.1.31.1.1.1.15":  # link speed: read after the counters
+            await asyncio.sleep(0.01)
+            clock[0] += delay
+        return await real_walk(base)
+
+    fake_snmp.walk = slow
+    with patch("custom_components.asustor.coordinator.time", SimpleNamespace(monotonic=lambda: clock[0])):
+        await entry.runtime_data.async_refresh()
+        clock[0] += 60
+        delay = 30
+        fake_snmp.add_counter(IF_HC_IN, "2", 750_000_000)  # 6000 Mbit in 60 s
+        await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data["interfaces"]["eth0"]["rx_rate"] == 100
 
 
 async def test_counter_reset_skips_one_sample(hass, make_entry, fake_snmp):
@@ -484,6 +512,182 @@ async def test_present_devices_cannot_be_deleted_from_the_ui(hass, make_entry):
     gone = reg.async_get_or_create(config_entry_id=entry.entry_id, name="gone",
                                    identifiers={(DOMAIN, f"{entry.entry_id}_disk_9")})
     assert await async_remove_config_entry_device(hass, entry, gone)
+
+
+def _failing_walk(fake_snmp, oid: str):
+    """Make the walks of one subtree fail; returns the working walk, to restore it."""
+    real_walk = fake_snmp.walk
+
+    async def flaky(base):
+        if base.startswith(oid):
+            raise SnmpError("timeout")
+        return await real_walk(base)
+
+    fake_snmp.walk = flaky
+    return real_walk
+
+
+@pytest.mark.parametrize(("oid", "group", "uid"), [
+    (OID_HR_STORAGE_SIZE, "volumes", "vol1_usage"), (OID_IF_HC_IN, "interfaces", "ifeth0_connected"),
+])
+async def test_repeated_read_failures_do_not_show_old_values_forever(hass, make_entry, fake_snmp, oid, group, uid):
+    entry = await make_entry()
+    ents = _entities(hass, entry)
+    devices = {d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
+    before = _state(hass, ents, uid).state
+    real_walk = _failing_walk(fake_snmp, oid)
+    for _ in range(2):
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert _state(hass, ents, uid).state == before
+    for _ in range(6):  # long enough for the devices to be removed if this looked like a removal
+        await entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        assert _state(hass, ents, uid).state == "unknown"
+    assert entry.runtime_data.last_update_success  # the rest of the NAS is still reported
+    assert {d.id for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)} == devices
+
+    fake_snmp.walk = real_walk
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert _state(hass, ents, uid).state == before
+    _failing_walk(fake_snmp, oid)  # the count starts again after a successful read
+    await entry.runtime_data.async_refresh()
+    assert entry.runtime_data.data[group]
+
+
+async def test_a_failed_ups_read_never_removes_its_device(hass, make_entry, fake_snmp):
+    _ups_walks(fake_snmp, True)
+    entry = await make_entry()
+    _failing_walk(fake_snmp, UPS)
+    for _ in range(8):
+        await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert "ups1_on_battery" in _entities(hass, entry)
+
+
+# --- a disk that disappears ------------------------------------------------------------------
+def _remove_disk(fake_snmp, idx: str) -> dict:
+    """Drop one row of the disk table; returns it, to plug the disk back."""
+    return {oid: rows.pop(idx) for oid, rows in fake_snmp.walks.items()
+            if oid.startswith(DISK_TABLE + ".") and idx in rows}
+
+
+def _issues(hass) -> list:
+    return [i for (domain, _), i in ir.async_get(hass).issues.items() if domain == DOMAIN]
+
+
+async def _poll(hass, entry, times: int) -> None:
+    for _ in range(times):
+        await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+
+async def test_a_missing_disk_raises_an_issue_and_keeps_its_device(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    row = _remove_disk(fake_snmp, "1")
+    assert row and entry.runtime_data.data["disks"].keys() > {"1"}  # another disk is still there
+    await _poll(hass, entry, 2)
+    assert _issues(hass) == []
+    await _poll(hass, entry, 5)
+    (issue,) = _issues(hass)
+    assert issue.translation_key == "disk_missing" and issue.severity is ir.IssueSeverity.ERROR
+    assert issue.translation_placeholders == {"disk": "NAS-ASUSTOR Disk0"}
+    assert "disk1_problem" in _entities(hass, entry)
+
+    for oid, value in row.items():  # the disk comes back
+        fake_snmp.walks[oid]["1"] = value
+    await _poll(hass, entry, 1)
+    assert _issues(hass) == []
+    assert _state(hass, _entities(hass, entry), "disk1_problem").state == "off"
+
+
+async def test_a_disk_missing_since_a_restart_is_still_reported(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    _remove_disk(fake_snmp, "1")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await _poll(hass, entry, 3)
+    assert len(_issues(hass)) == 1
+
+
+async def test_deleting_a_missing_disk_or_the_entry_clears_the_issue(hass, make_entry, fake_snmp):
+    from custom_components.asustor import async_remove_config_entry_device
+
+    entry = await make_entry()
+    _remove_disk(fake_snmp, "1")
+    await _poll(hass, entry, 3)
+    assert len(_issues(hass)) == 1
+    reg = dr.async_get(hass)
+    disk = reg.async_get_device_by_identifier((DOMAIN, f"{entry.entry_id}_disk_1"), entry.entry_id)
+    assert await async_remove_config_entry_device(hass, entry, disk)
+    reg.async_remove_device(disk.id)
+    await _poll(hass, entry, 4)
+    assert _issues(hass) == []
+
+    _remove_disk(fake_snmp, "2")
+    fake_snmp.set_walk(DISK_HEALTH, "3", "s", "Healthy")  # the table must not be empty
+    await _poll(hass, entry, 3)
+    assert len(_issues(hass)) == 1
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert _issues(hass) == []
+
+
+# --- the serial number identifies the NAS -------------------------------------------------------
+async def test_entries_identified_by_address_switch_to_the_serial_number(hass, make_entry):
+    entry = await make_entry()
+    assert entry.unique_id == "ASUSTOR-TEST-SERIAL"
+
+
+async def test_address_is_kept_as_identifier_without_a_serial_number(hass, make_entry, fake_snmp):
+    del fake_snmp.gets[OID_AS_SERIAL]
+    entry = await make_entry()
+    assert entry.state is ConfigEntryState.LOADED and entry.unique_id == V2C_DATA["host"]
+
+
+async def test_two_existing_entries_for_the_same_nas_both_load(hass, make_entry, caplog):
+    first = await make_entry()
+    second = await make_entry({**V2C_DATA, "host": "192.0.2.99"})
+    assert first.state is second.state is ConfigEntryState.LOADED
+    assert first.unique_id == "ASUSTOR-TEST-SERIAL" and second.unique_id == "192.0.2.99"
+    assert "same NAS as another ASUSTOR entry" in caplog.text
+
+
+async def test_another_nas_at_the_same_address_is_refused(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    ents = _entities(hass, entry)
+    fake_snmp.set_get(OID_AS_SERIAL, "s", "OTHER-SERIAL")
+    fake_snmp.set_get(OID_AS_ADM_VERSION, "s", "9.9.9")
+    await _poll(hass, entry, 4)
+    (issue,) = _issues(hass)
+    assert issue.translation_key == "wrong_nas"
+    assert issue.translation_placeholders == {"nas": "NAS-ASUSTOR", "host": V2C_DATA["host"]}
+    assert _state(hass, ents, "disk1_problem").state == "unavailable"
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+    assert device.serial_number == "ASUSTOR-TEST-SERIAL" and device.sw_version != "9.9.9"
+
+    await hass.config_entries.async_reload(entry.entry_id)  # also refused at start-up
+    assert entry.state is ConfigEntryState.SETUP_RETRY and entry.unique_id == "ASUSTOR-TEST-SERIAL"
+
+    fake_snmp.set_get(OID_AS_SERIAL, "s", "ASUSTOR-TEST-SERIAL")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _issues(hass) == [] and entry.state is ConfigEntryState.LOADED
+
+
+async def test_a_serial_number_that_is_not_read_proves_nothing(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    del fake_snmp.gets[OID_AS_SERIAL]
+    await _poll(hass, entry, 1)
+    assert entry.runtime_data.last_update_success and _issues(hass) == []
+
+
+async def test_removing_the_entry_clears_the_wrong_nas_issue(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    fake_snmp.set_get(OID_AS_SERIAL, "s", "OTHER-SERIAL")
+    await _poll(hass, entry, 1)
+    assert len(_issues(hass)) == 1
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert _issues(hass) == []
 
 
 # --- pure functions --------------------------------------------------------------------------

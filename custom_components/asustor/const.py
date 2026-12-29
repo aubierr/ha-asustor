@@ -18,6 +18,9 @@ AUTO = "auto"  # SNMPv3 protocol: detect it by trying the likely candidates
 
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_INTERFACES = "interfaces"
+# ADM's web interface, as announced over mDNS (absent until the NAS has been discovered)
+CONF_ADM_PORT = "adm_port"
+CONF_ADM_SSL = "adm_ssl"
 
 DEFAULT_SCAN_INTERVAL = 60
 MIN_SCAN_INTERVAL = 10

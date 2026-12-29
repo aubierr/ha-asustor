@@ -11,6 +11,14 @@
           "snmp_version": "Wersja SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "Znaleziono NAS ASUSTOR",
+        "description": "Znaleziono {name} ({model}) pod adresem {host}. Przed kontynuowaniem włącz SNMP w ADM (Usługi > SNMP).",
+        "data": {
+          "port": "Port",
+          "snmp_version": "Wersja SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Zmień konfigurację NAS ASUSTOR",
         "description": "Zmień adres NAS lub wersję SNMP bez usuwania integracji.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS odrzucił dane logowania SNMP v3.",
       "key_too_short": "Hasło musi mieć co najmniej 8 znaków.",
       "priv_requires_auth": "Szyfrowanie wymaga protokołu uwierzytelniania.",
-      "already_configured": "Inny wpis już używa tego hosta."
+      "already_configured": "Inny wpis już używa tego hosta.",
+      "not_asustor": "To urządzenie odpowiada przez SNMP, ale nie jest serwerem NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "Ten NAS jest już skonfigurowany.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Oprogramowanie sprzętowe ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "NAS nie zgłasza już {disk}",
+      "description": "{disk} zniknął z listy dysków serwera NAS. Dysk mógł ulec awarii lub zostać odłączony: sprawdź go w ADM (Menedżer pamięci).\n\nTen alert zniknie, gdy dysk wróci. Jeśli dysk usunięto celowo, usuń jego urządzenie z jego strony w Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Pod adresem {nas} odpowiada inny NAS",
+      "description": "NAS pod adresem {host} to nie {nas}: ma inny numer seryjny. Adres mógł zostać przydzielony innemu serwerowi NAS. {nas} nie jest już odczytywany, aby nie pomieszać danych obu urządzeń.\n\nNadaj serwerowi NAS stały adres, a następnie użyj opcji ponownej konfiguracji integracji. Jeśli NAS wymieniono celowo, ponowna konfiguracja przyjmie także nowy."
     }
   }
 }

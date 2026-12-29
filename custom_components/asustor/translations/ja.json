@@ -11,6 +11,14 @@
           "snmp_version": "SNMP バージョン"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR NAS が見つかりました",
+        "description": "{name} ({model}) が {host} で見つかりました。続行する前に、ADM(サービス > SNMP)で SNMP を有効にしてください。",
+        "data": {
+          "port": "ポート",
+          "snmp_version": "SNMP バージョン"
+        }
+      },
       "reconfigure": {
         "title": "ASUSTOR NAS の再設定",
         "description": "連携を削除せずに NAS のアドレスや SNMP バージョンを変更します。",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS が SNMP v3 の認証情報を拒否しました。",
       "key_too_short": "パスワードは 8 文字以上にしてください。",
       "priv_requires_auth": "暗号化には認証プロトコルが必要です。",
-      "already_configured": "このホストは別のエントリで既に使用されています。"
+      "already_configured": "このホストは別のエントリで既に使用されています。",
+      "not_asustor": "このデバイスは SNMP に応答しますが、ASUSTOR NAS ではありません。"
     },
     "abort": {
       "already_configured": "この NAS は既に設定されています。",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM ファームウェア"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} が NAS から報告されなくなりました",
+      "description": "{disk} が NAS のディスク一覧から消えました。故障または切断の可能性があります。ADM(ストレージマネージャー)で確認してください。\n\nディスクが再び認識されると、この警告は消えます。意図的に取り外した場合は、Home Assistant のデバイスページからデバイスを削除してください。"
+    },
+    "wrong_nas": {
+      "title": "{nas} のアドレスで別の NAS が応答しています",
+      "description": "{host} の NAS は {nas} ではありません。シリアル番号が異なります。アドレスが別の NAS に割り当てられた可能性があります。2 台のデータが混ざらないように、{nas} の読み取りを停止しました。\n\nNAS に固定アドレスを割り当ててから、連携の「再設定」を使用してください。意図的に NAS を交換した場合は、「再設定」で新しい NAS も受け付けます。"
     }
   }
 }

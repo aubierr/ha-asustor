@@ -11,6 +11,14 @@
           "snmp_version": "Versione SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "NAS ASUSTOR rilevato",
+        "description": "{name} ({model}) è stato rilevato all'indirizzo {host}. Attiva SNMP in ADM (Servizi > SNMP) prima di continuare.",
+        "data": {
+          "port": "Porta",
+          "snmp_version": "Versione SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Riconfigura NAS ASUSTOR",
         "description": "Modifica l'indirizzo del NAS o la versione SNMP senza rimuovere l'integrazione.",
@@ -52,7 +60,8 @@
       "invalid_auth": "Il NAS ha rifiutato le credenziali SNMP v3.",
       "key_too_short": "La password deve avere almeno 8 caratteri.",
       "priv_requires_auth": "La crittografia richiede un protocollo di autenticazione.",
-      "already_configured": "Un'altra voce usa già questo host."
+      "already_configured": "Un'altra voce usa già questo host.",
+      "not_asustor": "Questo dispositivo risponde via SNMP ma non è un NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "Questo NAS è già configurato.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Firmware ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} non è più segnalato dal NAS",
+      "description": "{disk} è scomparso dall'elenco dei dischi del NAS. Potrebbe essere guasto o scollegato: controllalo in ADM (Gestione archiviazione).\n\nQuesto avviso scompare se il disco ritorna. Se lo hai rimosso intenzionalmente, elimina il suo dispositivo dalla relativa pagina in Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Un altro NAS risponde all'indirizzo di {nas}",
+      "description": "Il NAS all'indirizzo {host} non è {nas}: il numero di serie è diverso. L'indirizzo potrebbe essere stato assegnato a un altro NAS. {nas} non viene più letto, per non mescolare i dati dei due.\n\nAssegna al NAS un indirizzo fisso, poi usa Riconfigura sull'integrazione. Se hai sostituito il NAS intenzionalmente, Riconfigura accetta anche quello nuovo."
     }
   }
 }

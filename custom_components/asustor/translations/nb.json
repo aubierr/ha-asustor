@@ -11,6 +11,14 @@
           "snmp_version": "SNMP-versjon"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR NAS funnet",
+        "description": "{name} ({model}) ble funnet på {host}. Aktiver SNMP i ADM (Tjenester > SNMP) før du fortsetter.",
+        "data": {
+          "port": "Port",
+          "snmp_version": "SNMP-versjon"
+        }
+      },
       "reconfigure": {
         "title": "Konfigurer ASUSTOR NAS på nytt",
         "description": "Endre NAS-adressen eller SNMP-versjonen uten å fjerne integrasjonen.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS avviste SNMP v3-opplysningene.",
       "key_too_short": "Passordet må ha minst 8 tegn.",
       "priv_requires_auth": "Kryptering krever en autentiseringsprotokoll.",
-      "already_configured": "En annen oppføring bruker allerede denne verten."
+      "already_configured": "En annen oppføring bruker allerede denne verten.",
+      "not_asustor": "Denne enheten svarer via SNMP, men er ikke en ASUSTOR NAS."
     },
     "abort": {
       "already_configured": "Denne NAS-en er allerede konfigurert.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM-firmware"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} rapporteres ikke lenger av NAS",
+      "description": "{disk} har forsvunnet fra listen over disker på NAS. Disken kan ha sviktet eller blitt koblet fra: kontroller den i ADM (Lagringsbehandling).\n\nVarselet forsvinner hvis disken kommer tilbake. Hvis du fjernet den med vilje, sletter du enheten fra siden dens i Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "En annen NAS svarer på adressen til {nas}",
+      "description": "NAS-en på {host} er ikke {nas}: serienummeret er et annet. Adressen kan ha blitt tildelt en annen NAS. {nas} leses ikke lenger av, slik at dataene fra de to ikke blandes.\n\nGi NAS-en en fast adresse, og bruk deretter Rekonfigurer på integrasjonen. Hvis du byttet NAS med vilje, godtas også den nye der."
     }
   }
 }

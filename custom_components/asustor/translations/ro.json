@@ -11,6 +11,14 @@
           "snmp_version": "Versiune SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "NAS ASUSTOR găsit",
+        "description": "{name} ({model}) a fost găsit la {host}. Activați SNMP în ADM (Servicii > SNMP) înainte de a continua.",
+        "data": {
+          "port": "Port",
+          "snmp_version": "Versiune SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Reconfigurare NAS ASUSTOR",
         "description": "Schimbați adresa NAS sau versiunea SNMP fără a elimina integrarea.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS-ul a respins datele de autentificare SNMP v3.",
       "key_too_short": "Parola trebuie să aibă cel puțin 8 caractere.",
       "priv_requires_auth": "Criptarea necesită un protocol de autentificare.",
-      "already_configured": "O altă intrare folosește deja această gazdă."
+      "already_configured": "O altă intrare folosește deja această gazdă.",
+      "not_asustor": "Acest dispozitiv răspunde prin SNMP, dar nu este un NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "Acest NAS este deja configurat.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Firmware ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} nu mai este raportat de NAS",
+      "description": "{disk} a dispărut din lista de discuri a NAS-ului. Este posibil să se fi defectat sau să fie deconectat: verificați-l în ADM (Manager de stocare).\n\nAceastă alertă dispare dacă discul revine. Dacă l-ați scos intenționat, ștergeți dispozitivul din pagina sa din Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Un alt NAS răspunde la adresa {nas}",
+      "description": "NAS-ul de la {host} nu este {nas}: numărul de serie este diferit. Este posibil ca adresa să fi fost atribuită altui NAS. {nas} nu mai este citit, pentru a nu amesteca datele celor două.\n\nAtribuiți NAS-ului o adresă fixă, apoi folosiți Reconfigurare pe integrare. Dacă ați înlocuit NAS-ul intenționat, Reconfigurare îl acceptă și pe cel nou."
     }
   }
 }

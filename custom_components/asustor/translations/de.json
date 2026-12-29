@@ -11,6 +11,14 @@
           "snmp_version": "SNMP-Version"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR-NAS gefunden",
+        "description": "{name} ({model}) wurde unter {host} gefunden. Aktivieren Sie SNMP in ADM (Dienste > SNMP), bevor Sie fortfahren.",
+        "data": {
+          "port": "Port",
+          "snmp_version": "SNMP-Version"
+        }
+      },
       "reconfigure": {
         "title": "ASUSTOR NAS neu konfigurieren",
         "description": "Ändern Sie die NAS-Adresse oder die SNMP-Version, ohne die Integration zu entfernen.",
@@ -52,7 +60,8 @@
       "invalid_auth": "Das NAS hat die SNMP-v3-Zugangsdaten abgelehnt.",
       "key_too_short": "Das Passwort muss mindestens 8 Zeichen lang sein.",
       "priv_requires_auth": "Verschlüsselung erfordert ein Authentifizierungsprotokoll.",
-      "already_configured": "Ein anderer Eintrag verwendet diesen Host bereits."
+      "already_configured": "Ein anderer Eintrag verwendet diesen Host bereits.",
+      "not_asustor": "Dieses Gerät antwortet per SNMP, ist aber kein ASUSTOR-NAS."
     },
     "abort": {
       "already_configured": "Dieses NAS ist bereits konfiguriert.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM-Firmware"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} wird vom NAS nicht mehr gemeldet",
+      "description": "{disk} ist aus der Festplattenliste des NAS verschwunden. Die Festplatte ist möglicherweise ausgefallen oder getrennt: Prüfen Sie sie in ADM (Speicher-Manager).\n\nDiese Meldung verschwindet, wenn die Festplatte wieder erscheint. Haben Sie sie absichtlich entfernt, löschen Sie das Gerät auf seiner Seite in Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Unter der Adresse von {nas} antwortet ein anderes NAS",
+      "description": "Das NAS unter {host} ist nicht {nas}: Die Seriennummer ist eine andere. Die Adresse wurde möglicherweise einem anderen NAS zugewiesen. {nas} wird nicht mehr abgefragt, damit sich die Daten der beiden nicht vermischen.\n\nGeben Sie dem NAS eine feste Adresse und verwenden Sie dann „Neu konfigurieren“ bei der Integration. Haben Sie das NAS absichtlich ersetzt, wird dort auch das neue akzeptiert."
     }
   }
 }

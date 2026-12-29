@@ -110,6 +110,8 @@ Zkopírujte `custom_components/asustor` do složky `config/custom_components/` v
 
 [![Nastavit integraci.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
+Ve stejné síti Home Assistant NAS obvykle **objeví sám**: u objeveného zařízení zvolte **Přidat**. Změna IP adresy se pak sleduje automaticky a stránka zařízení obsahuje odkaz na ADM. Pokud na nastavené adrese odpovídá jiné NAS, v **Nastavení → Opravy** se zobrazí upozornění.
+
 Nebo: **Nastavení → Zařízení a služby → Přidat integraci → ASUSTOR NAS** a vyplňte:
 
 1. **Hostitel** (IP adresa NAS, např. `192.168.10.18`), **port** (`161`) a **verze SNMP**:
@@ -120,7 +122,9 @@ Data se obnovují každých 60 sekund.
 
 ### Automatický úklid
 
-Pokud z NAS zmizí disk, svazek, rozhraní nebo UPS (3 po sobě jdoucí čtení), jeho zařízení se odstraní. **Prázdná** tabulka disků nebo svazků (neúspěšné čtení) nikdy nic neodstraní. Zařízení, které už neexistuje, můžete odstranit i ručně na jeho stránce.
+Pokud z NAS zmizí svazek, rozhraní nebo UPS (3 po sobě jdoucí čtení), jeho zařízení se odstraní. **Prázdná** tabulka disků nebo svazků (neúspěšné čtení) nikdy nic neodstraní. Zařízení, které už neexistuje, můžete odstranit i ručně na jeho stránce.
+
+**Disk**, který zmizí, mohl selhat: jeho zařízení zůstane zachováno a v **Nastavení → Opravy** se zobrazí upozornění, dokud se disk nevrátí nebo jeho zařízení neodstraníte.
 
 ## Možnosti a překonfigurování
 

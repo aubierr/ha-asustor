@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceEntry, DeviceInfo
 
 from .const import DOMAIN, PRUNE_AFTER_MISSES
@@ -89,8 +90,40 @@ def is_child_identifier(entry: ConfigEntry, ident: str) -> bool:
 _NEVER_EMPTY_GROUPS = {"disk", "volume"}
 
 
-def prune_stale_devices(hass, entry: ConfigEntry, data: dict, missing: dict[str, int]) -> None:
-    """Remove disk/volume/interface/UPS devices that vanished for several polls in a row."""
+def _missing_disk_issue_id(ident: str) -> str:
+    return f"disk_missing_{ident}"
+
+
+def clear_missing_disk_issue(hass: HomeAssistant, ident: str) -> None:
+    """Drop the repair issue of this disk, if there is one."""
+    ir.async_delete_issue(hass, DOMAIN, _missing_disk_issue_id(ident))
+
+
+def wrong_nas_issue_id(entry: ConfigEntry) -> str:
+    return f"wrong_nas_{entry.entry_id}"
+
+
+def clear_entry_issues(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Drop every repair issue of a config entry."""
+    ir.async_delete_issue(hass, DOMAIN, wrong_nas_issue_id(entry))
+    prefix = _missing_disk_issue_id(f"{entry.entry_id}_")
+    for domain, issue_id in list(ir.async_get(hass).issues):
+        if domain == DOMAIN and issue_id.startswith(prefix):
+            ir.async_delete_issue(hass, domain, issue_id)
+
+
+def prune_stale_devices(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    data: dict,
+    missing: dict[str, int],
+    unread: Collection[str] = (),
+) -> None:
+    """Remove volume/interface/UPS devices that vanished for several polls in a row.
+
+    A disk that vanishes may have failed: its device is kept and a repair issue is raised instead.
+    Groups in ``unread`` could not be read, so nothing is concluded from their content.
+    """
     present = present_identifiers(entry, data)
     registry = dr.async_get(hass)
     for dev in dr.async_entries_for_config_entry(registry, entry.entry_id):
@@ -99,12 +132,24 @@ def prune_stale_devices(hass, entry: ConfigEntry, data: dict, missing: dict[str,
                 continue
             if ident in present:
                 missing.pop(ident, None)
+                clear_missing_disk_issue(hass, ident)
                 continue
             kind = ident[len(entry.entry_id) + 1 :].split("_", 1)[0]
             group = next((g for g, k in _CHILD_GROUPS.items() if k == kind), None)
-            if group is None or (kind in _NEVER_EMPTY_GROUPS and not data.get(group)):
+            if group is None or group in unread or (kind in _NEVER_EMPTY_GROUPS and not data.get(group)):
                 continue
             missing[ident] = missing.get(ident, 0) + 1
-            if missing[ident] >= PRUNE_AFTER_MISSES:
+            if kind == "disk":
+                if missing[ident] == PRUNE_AFTER_MISSES:
+                    ir.async_create_issue(
+                        hass,
+                        DOMAIN,
+                        _missing_disk_issue_id(ident),
+                        is_fixable=False,
+                        severity=ir.IssueSeverity.ERROR,
+                        translation_key="disk_missing",
+                        translation_placeholders={"disk": dev.name_by_user or dev.name or ident},
+                    )
+            elif missing[ident] >= PRUNE_AFTER_MISSES:
                 registry.async_remove_device(dev.id)
                 missing.pop(ident, None)

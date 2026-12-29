@@ -9,13 +9,15 @@ import re
 import time
 from typing import Any
 
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from . import const as c
 from .const import PRUNE_AFTER_MISSES
-from .device import find_device
+from .device import find_device, wrong_nas_issue_id
 from .snmp import AsustorSnmp, SnmpAuthError, SnmpError, to_int, to_str, to_text
 
 _LOGGER = logging.getLogger(__name__)
@@ -32,7 +34,7 @@ _CPU_RAW_OIDS = (
     c.OID_CPU_RAW_USER, c.OID_CPU_RAW_NICE, c.OID_CPU_RAW_SYSTEM, c.OID_CPU_RAW_IDLE, c.OID_CPU_RAW_WAIT,
 )
 
-# Tables read without _safe_walk: on a transient error their previous value is kept.
+# Tables read without _safe_walk: on a transient error their previous value is kept for a few polls.
 _KEEP_ON_ERROR = {"volumes", "interfaces"}
 
 
@@ -52,8 +54,9 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = client
         # None = default rule (eth* always, bond* once seen up); else explicit interface names.
         self.interface_filter: list[str] | None = entry.options.get(c.CONF_INTERFACES)
-        # previous byte counters per interface, to derive throughput: {name: (t, rx, tx)}
-        self._prev_counters: dict[str, tuple[float, int | None, int | None]] = {}
+        # previous byte counters, to derive throughput: {(interface, "rx" or "tx"): (time read, bytes)}
+        self._prev_counters: dict[tuple[str, str], tuple[float, int]] = {}
+        self._counters_read_at: dict[str, float] = {}  # when each direction was last read
         self._prev_cpu_ticks: dict[str, int] | None = None  # same, for the overall CPU usage
         self.model: str | None = None
         self.sw_version: str | None = None
@@ -62,15 +65,43 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._failures: dict[str, int] = {}  # consecutive polls where a table could not be read
         self.last_poll_duration: float | None = None  # seconds, for diagnostics
 
+    @property
+    def unread_groups(self) -> set[str]:
+        """Groups whose last read failed: what they contain says nothing about the hardware present."""
+        return {group for group, count in self._failures.items() if count}
+
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             return await self._fetch()
+        except UpdateFailed:
+            raise
         except SnmpAuthError as err:
             raise ConfigEntryAuthFailed(f"SNMPv3 credentials rejected: {err}") from err
         except SnmpError as err:
             raise UpdateFailed(f"SNMP error: {err}") from err
         except Exception as err:  # noqa: BLE001
             raise UpdateFailed(f"Cannot reach NAS: {err}") from err
+
+    def _check_identity(self, serial: str | None) -> None:
+        """Refuse the readings of another NAS that now uses the configured address."""
+        entry = self.config_entry
+        expected = entry.unique_id
+        if not serial or expected in (None, entry.data[CONF_HOST]):  # nothing to compare
+            return
+        issue_id = wrong_nas_issue_id(entry)
+        if serial == expected:
+            ir.async_delete_issue(self.hass, c.DOMAIN, issue_id)
+            return
+        ir.async_create_issue(
+            self.hass,
+            c.DOMAIN,
+            issue_id,
+            is_fixable=False,
+            severity=ir.IssueSeverity.ERROR,
+            translation_key="wrong_nas",
+            translation_placeholders={"nas": entry.title, "host": entry.data[CONF_HOST]},
+        )
+        raise UpdateFailed("Another NAS answers at this address")
 
     async def async_list_interfaces(self) -> list[str]:
         """Physical-looking interface names offered in the options flow."""
@@ -139,6 +170,7 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         system: dict[str, Any] = {}
         text = lambda oid: to_text(raw[oid]) if oid in raw else None  # noqa: E731
+        self._check_identity(text(c.OID_AS_SERIAL))  # before anything of this NAS is used
         self.model = text(c.OID_AS_MODEL)
         self.sw_version = text(c.OID_AS_ADM_VERSION)
         self.hw_version = text(c.OID_AS_BIOS)
@@ -183,7 +215,8 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         for key, res in zip(keys, results, strict=True):
             if isinstance(res, BaseException):
                 # A transient SNMP error in one mandatory table must not blank every entity:
-                # keep that group's previous value. Auth errors and a first poll still fail.
+                # keep that group's previous value for a couple of polls, then report it as unknown
+                # rather than showing old values forever. Auth errors and a first poll still fail.
                 if (
                     key in _KEEP_ON_ERROR
                     and self.data
@@ -191,11 +224,18 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     and isinstance(res, SnmpError)
                     and not isinstance(res, SnmpAuthError)
                 ):
-                    _LOGGER.debug("Keeping previous %s data after SNMP error: %s", key, res)
-                    data[key] = self.data[key]
-                    stale.add(key)
+                    self._failures[key] = self._failures.get(key, 0) + 1
+                    if self._failures[key] < PRUNE_AFTER_MISSES:
+                        _LOGGER.debug("Keeping previous %s data after SNMP error: %s", key, res)
+                        data[key] = self.data[key]
+                        stale.add(key)
+                    else:
+                        _LOGGER.debug("Dropping %s data after repeated SNMP errors: %s", key, res)
+                        data[key] = {}
                     continue
                 raise res
+            if key in _KEEP_ON_ERROR:
+                self._failures[key] = 0
             data[key] = res
         if "interfaces" not in stale:
             data["interfaces"] = self._with_rates(data["interfaces"])
@@ -297,10 +337,20 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             }
         return out
 
+    async def _walk_counter(self, direction: str, oid: str) -> dict[str, Any]:
+        """Walk byte counters and note when: throughput must not depend on how long the poll takes."""
+        rows = await self.client.walk(oid)
+        self._counters_read_at[direction] = time.monotonic()
+        return rows
+
     async def _interfaces(self) -> dict[str, dict[str, Any]]:
         cl = self.client
         (descr, rx, tx), (oper, speed) = await asyncio.gather(
-            asyncio.gather(*(cl.walk(o) for o in (c.OID_IF_DESCR, c.OID_IF_HC_IN, c.OID_IF_HC_OUT))),
+            asyncio.gather(
+                cl.walk(c.OID_IF_DESCR),
+                self._walk_counter("rx", c.OID_IF_HC_IN),
+                self._walk_counter("tx", c.OID_IF_HC_OUT),
+            ),
             self._safe_walks(c.OID_IF_OPER_STATUS, c.OID_IF_HIGH_SPEED),
         )
         out: dict[str, dict[str, Any]] = {}
@@ -329,21 +379,18 @@ class AsustorCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def _with_rates(self, rows: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
         """Add rx_rate / tx_rate (Mbit/s) from the counter delta since the previous poll."""
-        now = time.monotonic()
+        previous, self._prev_counters = self._prev_counters, {}
         for name, row in rows.items():
-            rx, tx = row.get("rx"), row.get("tx")
-            row["rx_rate"] = row["tx_rate"] = None
-            prev = self._prev_counters.get(name)
-            self._prev_counters[name] = (now, rx, tx)
-            if prev is None or now <= prev[0]:
-                continue
-            dt = now - prev[0]
-            for key, cur, old in (("rx_rate", rx, prev[1]), ("tx_rate", tx, prev[2])):
+            for direction in ("rx", "tx"):
+                row[f"{direction}_rate"] = None
+                if (count := row.get(direction)) is None:
+                    continue
+                read_at = self._counters_read_at[direction]
+                self._prev_counters[name, direction] = (read_at, count)
+                old_read_at, old_count = previous.get((name, direction), (read_at, count))
                 # a negative delta means the counter wrapped or the NAS rebooted: skip one sample
-                if cur is not None and old is not None and cur >= old:
-                    row[key] = round((cur - old) * 8 / 1e6 / dt, 3)
-        for gone in set(self._prev_counters) - set(rows):
-            del self._prev_counters[gone]
+                if read_at > old_read_at and count >= old_count:
+                    row[f"{direction}_rate"] = round((count - old_count) * 8 / 1e6 / (read_at - old_read_at), 3)
         return rows
 
     async def _disks(self) -> dict[str, dict[str, Any]]:

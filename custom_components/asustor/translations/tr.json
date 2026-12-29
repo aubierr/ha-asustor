@@ -11,6 +11,14 @@
           "snmp_version": "SNMP sürümü"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR NAS bulundu",
+        "description": "{name} ({model}), {host} adresinde bulundu. Devam etmeden önce ADM'de SNMP'yi etkinleştirin (Hizmetler > SNMP).",
+        "data": {
+          "port": "Bağlantı noktası",
+          "snmp_version": "SNMP sürümü"
+        }
+      },
       "reconfigure": {
         "title": "ASUSTOR NAS'ı yeniden yapılandır",
         "description": "Entegrasyonu kaldırmadan NAS adresini veya SNMP sürümünü değiştirin.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS, SNMP v3 kimlik bilgilerini reddetti.",
       "key_too_short": "Parola en az 8 karakter olmalıdır.",
       "priv_requires_auth": "Şifreleme için bir kimlik doğrulama protokolü gerekir.",
-      "already_configured": "Başka bir kayıt bu ana bilgisayarı zaten kullanıyor."
+      "already_configured": "Başka bir kayıt bu ana bilgisayarı zaten kullanıyor.",
+      "not_asustor": "Bu cihaz SNMP ile yanıt veriyor ancak bir ASUSTOR NAS değil."
     },
     "abort": {
       "already_configured": "Bu NAS zaten yapılandırılmış.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM üretici yazılımı"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} artık NAS tarafından bildirilmiyor",
+      "description": "{disk}, NAS'ın disk listesinden kayboldu. Disk arızalanmış veya bağlantısı kesilmiş olabilir: ADM'de (Depolama Yöneticisi) kontrol edin.\n\nDisk geri gelirse bu uyarı kaybolur. Diski bilerek çıkardıysanız, cihazını Home Assistant'taki sayfasından silin."
+    },
+    "wrong_nas": {
+      "title": "{nas} adresinde başka bir NAS yanıt veriyor",
+      "description": "{host} adresindeki NAS, {nas} değil: seri numarası farklı. Adres başka bir NAS'a verilmiş olabilir. İki cihazın verileri karışmasın diye {nas} artık okunmuyor.\n\nNAS'a sabit bir adres verin, ardından entegrasyonda Yeniden yapılandır seçeneğini kullanın. NAS'ı bilerek değiştirdiyseniz Yeniden yapılandır yenisini de kabul eder."
     }
   }
 }

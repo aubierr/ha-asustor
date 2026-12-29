@@ -11,6 +11,14 @@
           "snmp_version": "SNMP-verzió"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR NAS található",
+        "description": "{name} ({model}) található a következő címen: {host}. A folytatás előtt kapcsolja be az SNMP-t az ADM-ben (Szolgáltatások > SNMP).",
+        "data": {
+          "port": "Port",
+          "snmp_version": "SNMP-verzió"
+        }
+      },
       "reconfigure": {
         "title": "ASUSTOR NAS újrakonfigurálása",
         "description": "Módosítsa a NAS címét vagy az SNMP-verziót az integráció eltávolítása nélkül.",
@@ -52,7 +60,8 @@
       "invalid_auth": "A NAS elutasította az SNMP v3 hitelesítő adatokat.",
       "key_too_short": "A jelszónak legalább 8 karakter hosszúnak kell lennie.",
       "priv_requires_auth": "A titkosításhoz hitelesítési protokoll szükséges.",
-      "already_configured": "Egy másik bejegyzés már használja ezt a gazdagépet."
+      "already_configured": "Egy másik bejegyzés már használja ezt a gazdagépet.",
+      "not_asustor": "Ez az eszköz válaszol SNMP-n, de nem ASUSTOR NAS."
     },
     "abort": {
       "already_configured": "Ez a NAS már be van állítva.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM firmware"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "A NAS már nem jelzi ezt a lemezt: {disk}",
+      "description": "{disk} eltűnt a NAS lemezlistájáról. Lehet, hogy meghibásodott vagy lecsatlakozott: ellenőrizze az ADM-ben (Tárhelykezelő).\n\nEz a figyelmeztetés eltűnik, ha a lemez visszatér. Ha szándékosan távolította el, törölje az eszközét annak oldalán a Home Assistantban."
+    },
+    "wrong_nas": {
+      "title": "Másik NAS válaszol {nas} címén",
+      "description": "A(z) {host} címen lévő NAS nem {nas}: eltér a sorozatszáma. Lehet, hogy a címet egy másik NAS kapta meg. {nas} lekérdezése leállt, hogy a két eszköz adatai ne keveredjenek.\n\nAdjon a NAS-nak rögzített címet, majd konfigurálja újra az integrációt. Ha szándékosan cserélte le a NAS-t, az újrakonfigurálás az újat is elfogadja."
     }
   }
 }

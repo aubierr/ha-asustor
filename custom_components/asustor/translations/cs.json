@@ -11,6 +11,14 @@
           "snmp_version": "Verze SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "Nalezeno NAS ASUSTOR",
+        "description": "{name} ({model}) bylo nalezeno na adrese {host}. Než budete pokračovat, zapněte SNMP v ADM (Služby > SNMP).",
+        "data": {
+          "port": "Port",
+          "snmp_version": "Verze SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Překonfigurovat ASUSTOR NAS",
         "description": "Změňte adresu NAS nebo verzi SNMP bez odebrání integrace.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS odmítl přihlašovací údaje SNMP v3.",
       "key_too_short": "Heslo musí mít alespoň 8 znaků.",
       "priv_requires_auth": "Šifrování vyžaduje ověřovací protokol.",
-      "already_configured": "Tohoto hostitele již používá jiný záznam."
+      "already_configured": "Tohoto hostitele již používá jiný záznam.",
+      "not_asustor": "Toto zařízení odpovídá přes SNMP, ale není to NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "Toto NAS je již nakonfigurováno.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Firmware ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "NAS již nehlásí {disk}",
+      "description": "{disk} zmizel ze seznamu disků NAS. Disk mohl selhat nebo být odpojen: zkontrolujte jej v ADM (Správce úložiště).\n\nToto upozornění zmizí, pokud se disk vrátí. Pokud jste jej vyjmuli záměrně, odstraňte jeho zařízení na jeho stránce v Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Na adrese {nas} odpovídá jiné NAS",
+      "description": "NAS na adrese {host} není {nas}: má jiné sériové číslo. Adresa mohla být přidělena jinému NAS. {nas} se již nečte, aby se data obou zařízení nesmíchala.\n\nPřidělte NAS pevnou adresu a poté u integrace použijte Překonfigurovat. Pokud jste NAS vyměnili záměrně, přijme se tak i nové."
     }
   }
 }
