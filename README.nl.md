@@ -153,6 +153,7 @@ Het MIB-bestand kun je downloaden in ADM (Services → SNMP).
 - **„Ongeldige inloggegevens” bij v3**: controleer de gebruikersnaam en het wachtwoord in ADM (minimaal 8 tekens). Omdat de protocollen automatisch worden gedetecteerd, ontstaat deze melding alleen door verkeerde inloggegevens.
 - **Formulierteksten zijn in het Engels of verouderd**: herstart Home Assistant na de update en herlaad de pagina (Ctrl+F5).
 - **Ontbrekende sensor**: je model stelt de bijbehorende OID mogelijk niet beschikbaar (zie Compatibiliteit).
+- **CPU-gebruik wijkt af van ADM**: de totaalsensor toont het gemiddelde sinds de vorige uitlezing, terwijl ADM een vrijwel actuele waarde toont. Vergelijk hem met de trend in de grafiek van ADM.
 
 ## Bijdragen
 

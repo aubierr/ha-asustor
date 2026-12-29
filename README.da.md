@@ -153,6 +153,7 @@ MIB-filen kan downloades i ADM (Tjenester → SNMP).
 - **„Ugyldige loginoplysninger” med v3**: tjek brugernavn og adgangskode i ADM (mindst 8 tegn). Da protokollerne registreres automatisk, skyldes denne meddelelse kun forkerte loginoplysninger.
 - **Formularteksterne er på engelsk eller forældede**: genstart Home Assistant efter opdateringen, og genindlæs siden (Ctrl+F5).
 - **Manglende sensor**: din model udstiller måske ikke det tilsvarende OID (se Kompatibilitet).
+- **CPU-forbruget afviger fra ADM**: den samlede sensor viser gennemsnittet siden forrige aflæsning, mens ADM viser en næsten øjeblikkelig værdi. Sammenlign den med tendensen i ADM's graf.
 
 ## Bidrag
 

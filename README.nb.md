@@ -153,6 +153,7 @@ MIB-filen kan lastes ned i ADM (Tjenester → SNMP).
 - **«Ugyldig pålogging» med v3**: sjekk brukernavnet og passordet i ADM (minst 8 tegn). Siden protokollene oppdages automatisk, skyldes denne meldingen bare feil pålogging.
 - **Skjematekstene er på engelsk eller utdaterte**: start Home Assistant på nytt etter oppdateringen, og last inn siden på nytt (Ctrl+F5).
 - **Manglende sensor**: modellen din eksponerer kanskje ikke tilsvarende OID (se Kompatibilitet).
+- **CPU-bruken avviker fra ADM**: den samlede sensoren viser gjennomsnittet siden forrige avlesning, mens ADM viser en nesten øyeblikkelig verdi. Sammenlign den med trenden i ADM-grafen.
 
 ## Bidra
 

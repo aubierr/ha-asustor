@@ -153,6 +153,7 @@ Soubor MIB lze stáhnout v ADM (Služby → SNMP).
 - **„Neplatné přihlašovací údaje“ u v3**: ověřte uživatelské jméno a heslo nastavené v ADM (alespoň 8 znaků). Protože se protokoly rozpoznávají automaticky, tuto zprávu způsobí pouze chybné přihlašovací údaje.
 - **Texty formuláře jsou anglicky nebo zastaralé**: po aktualizaci restartujte Home Assistant a znovu načtěte stránku (Ctrl+F5).
 - **Chybějící senzor**: váš model možná neposkytuje příslušné OID (viz Kompatibilita).
+- **Využití CPU se liší od ADM**: celkový senzor udává průměr od předchozího čtení, zatímco ADM zobrazuje téměř okamžitou hodnotu. Porovnejte jej s trendem grafu v ADM.
 
 ## Přispívání
 

@@ -153,6 +153,7 @@ Le fichier MIB est téléchargeable dans ADM (Services → SNMP).
 - **« Identifiants refusés » en v3** : vérifiez le nom d'utilisateur et le mot de passe saisis dans ADM (8 caractères minimum). Les protocoles étant détectés automatiquement, seule une erreur d'identifiants provoque ce message.
 - **Les textes du formulaire sont en anglais ou obsolètes** : redémarrez Home Assistant après la mise à jour, puis rechargez la page (Ctrl+F5).
 - **Capteur manquant** : votre modèle n'expose peut-être pas l'OID correspondant (voir Compatibilité).
+- **L'utilisation du CPU diffère d'ADM** : le capteur global donne la moyenne depuis la lecture précédente, alors qu'ADM affiche une valeur quasi instantanée. Comparez-le à la tendance du graphique d'ADM.
 
 ## Contribuer
 

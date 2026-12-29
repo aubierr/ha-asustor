@@ -153,6 +153,7 @@ MIB-filen kan laddas ner i ADM (Tjänster → SNMP).
 - **”Ogiltiga inloggningsuppgifter” med v3**: kontrollera användarnamnet och lösenordet i ADM (minst 8 tecken). Eftersom protokollen identifieras automatiskt orsakas meddelandet bara av felaktiga uppgifter.
 - **Formulärtexterna är på engelska eller inaktuella**: starta om Home Assistant efter uppdateringen och ladda om sidan (Ctrl+F5).
 - **Sensor saknas**: din modell exponerar kanske inte motsvarande OID (se Kompatibilitet).
+- **CPU-användningen skiljer sig från ADM**: den övergripande sensorn visar medelvärdet sedan föregående avläsning, medan ADM visar ett nästan momentant värde. Jämför den med trenden i ADM:s diagram.
 
 ## Bidra
 
