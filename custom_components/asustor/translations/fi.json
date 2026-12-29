@@ -11,6 +11,14 @@
           "snmp_version": "SNMP-versio"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR NAS löytyi",
+        "description": "{name} ({model}) löytyi osoitteesta {host}. Ota SNMP käyttöön ADM:ssä (Palvelut > SNMP) ennen kuin jatkat.",
+        "data": {
+          "port": "Portti",
+          "snmp_version": "SNMP-versio"
+        }
+      },
       "reconfigure": {
         "title": "Määritä ASUSTOR NAS uudelleen",
         "description": "Muuta NAS-osoitetta tai SNMP-versiota poistamatta integraatiota.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS hylkäsi SNMP v3 -tunnistetiedot.",
       "key_too_short": "Salasanan on oltava vähintään 8 merkkiä.",
       "priv_requires_auth": "Salaus vaatii todennusprotokollan.",
-      "already_configured": "Toinen merkintä käyttää jo tätä isäntää."
+      "already_configured": "Toinen merkintä käyttää jo tätä isäntää.",
+      "not_asustor": "Tämä laite vastaa SNMP:llä, mutta se ei ole ASUSTOR NAS."
     },
     "abort": {
       "already_configured": "Tämä NAS on jo määritetty.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM-laiteohjelmisto"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "NAS ei enää ilmoita levyä {disk}",
+      "description": "{disk} on kadonnut NAS:n levyluettelosta. Levy on voinut vikaantua tai irrota: tarkista se ADM:ssä (Tallennustilan hallinta).\n\nTämä hälytys poistuu, jos levy palaa. Jos poistit levyn tarkoituksella, poista sen laite sen sivulta Home Assistantissa."
+    },
+    "wrong_nas": {
+      "title": "Toinen NAS vastaa laitteen {nas} osoitteessa",
+      "description": "Osoitteessa {host} oleva NAS ei ole {nas}: sen sarjanumero on eri. Osoite on ehkä annettu toiselle NAS-laitteelle. Laitetta {nas} ei enää lueta, jotta laitteiden tiedot eivät sekoitu.\n\nAnna NAS-laitteelle kiinteä osoite ja määritä sitten integraatio uudelleen. Jos vaihdoit NAS-laitteen tarkoituksella, myös uusi hyväksytään."
     }
   }
 }

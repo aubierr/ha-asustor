@@ -110,6 +110,8 @@ Kopieer `custom_components/asustor` naar de map `config/custom_components/` van 
 
 [![De integratie instellen.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
+Op hetzelfde netwerk **vindt Home Assistant de NAS normaal gesproken vanzelf**: kies **Toevoegen** bij het gevonden apparaat. Een gewijzigd IP-adres wordt dan automatisch gevolgd en de apparaatpagina bevat een link naar ADM. Als een andere NAS op het ingestelde adres antwoordt, verschijnt er een melding onder **Instellingen → Reparaties**.
+
 Of: **Instellingen → Apparaten & diensten → Integratie toevoegen → ASUSTOR NAS**, en vul in:
 
 1. **Host** (het IP van de NAS, bijv. `192.168.10.18`), **poort** (`161`) en **SNMP-versie**:
@@ -120,7 +122,9 @@ De gegevens worden elke 60 seconden vernieuwd.
 
 ### Automatisch opruimen
 
-Verdwijnt een schijf, volume, interface of UPS van de NAS (3 opeenvolgende uitlezingen), dan wordt het bijbehorende apparaat verwijderd. Een **lege** schijf- of volumetabel (mislukte uitlezing) verwijdert nooit iets. Je kunt een apparaat dat niet meer bestaat ook handmatig verwijderen via de pagina ervan.
+Verdwijnt een volume, interface of UPS van de NAS (3 opeenvolgende uitlezingen), dan wordt het bijbehorende apparaat verwijderd. Een **lege** schijf- of volumetabel (mislukte uitlezing) verwijdert nooit iets. Je kunt een apparaat dat niet meer bestaat ook handmatig verwijderen via de pagina ervan.
+
+Een **schijf** die verdwijnt, is mogelijk defect: het apparaat blijft behouden en er verschijnt een melding onder **Instellingen → Reparaties**, totdat de schijf terugkomt of je het apparaat verwijdert.
 
 ## Opties en herconfiguratie
 

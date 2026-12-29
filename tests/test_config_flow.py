@@ -6,7 +6,7 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.asustor.const import DOMAIN
+from custom_components.asustor.const import DOMAIN, OID_AS_SERIAL
 
 from .conftest import HOST, V2C_DATA, V3_DATA
 
@@ -354,3 +354,66 @@ async def test_reconfigure_prefills_the_v3_user(hass, make_entry):
     result = await _configure(hass, result["flow_id"], {"host": HOST, "port": 161, "snmp_version": "3"})
     fields = {str(k): k for k in result["data_schema"].schema}
     assert fields["username"].default() == "ha" and fields["auth_key"].default() == "authpass12"
+
+
+# --- only ASUSTOR NAS are accepted, identified by their serial number -----------------------------
+def _not_an_asustor(fake_snmp) -> dict:
+    """Leave only what any SNMP device answers; returns the original values."""
+    before = dict(fake_snmp.gets)
+    for oid in [o for o in fake_snmp.gets if o.startswith("1.3.6.1.4.1.44738.")]:
+        del fake_snmp.gets[oid]
+    return before
+
+
+@pytest.mark.parametrize(("version", "credentials"), [("2c", {"community": "public"}), ("3", ADM_INPUT)])
+async def test_another_snmp_device_is_refused(hass, fake_snmp, version, credentials):
+    before = _not_an_asustor(fake_snmp)
+    result = await _start(hass, version)
+    result = await _configure(hass, result["flow_id"], credentials)
+    assert result["type"] is FlowResultType.FORM and result["errors"] == {"base": "not_asustor"}
+    fake_snmp.gets = before
+    result = await _configure(hass, result["flow_id"], credentials)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+
+async def test_a_nas_without_serial_number_is_accepted(hass, fake_snmp):
+    del fake_snmp.gets[OID_AS_SERIAL]
+    result = await _start(hass)
+    result = await _configure(hass, result["flow_id"], {"community": "public"})
+    assert result["type"] is FlowResultType.CREATE_ENTRY and result["result"].unique_id == HOST
+    await hass.async_block_till_done()
+
+
+async def test_adding_a_known_nas_at_a_new_address_updates_its_entry(hass, make_entry):
+    entry = await make_entry()
+    result = await _start(hass, host="192.0.2.50")
+    result = await _configure(hass, result["flow_id"], {"community": "public"})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+    await hass.async_block_till_done()
+    assert entry.data == {**V2C_DATA, "host": "192.0.2.50"}
+    assert entry.state is ConfigEntryState.LOADED
+    assert len(hass.config_entries.async_entries(DOMAIN)) == 1
+
+
+async def test_reconfigure_follows_a_replaced_nas(hass, make_entry, fake_snmp):
+    entry = await make_entry()
+    fake_snmp.set_get(OID_AS_SERIAL, "s", "OTHER-SERIAL")
+    result = await entry.start_reconfigure_flow(hass)
+    result = await _configure(hass, result["flow_id"], {"host": "192.0.2.50", "port": 161, "snmp_version": "2c"})
+    result = await _configure(hass, result["flow_id"], {"community": "public"})
+    assert result["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.unique_id == "OTHER-SERIAL" and entry.data["host"] == "192.0.2.50"
+
+
+async def test_reconfigure_refuses_a_nas_that_another_entry_uses(hass, make_entry, fake_snmp):
+    await make_entry()
+    fake_snmp.set_get(OID_AS_SERIAL, "s", "OTHER-SERIAL")
+    other = await make_entry({**V2C_DATA, "host": "192.0.2.99"})
+    fake_snmp.set_get(OID_AS_SERIAL, "s", "ASUSTOR-TEST-SERIAL")
+    result = await other.start_reconfigure_flow(hass)
+    result = await _configure(hass, result["flow_id"], {"host": "192.0.2.50", "port": 161, "snmp_version": "2c"})
+    result = await _configure(hass, result["flow_id"], {"community": "public"})
+    assert result["type"] is FlowResultType.ABORT and result["reason"] == "already_configured"
+    assert other.data["host"] == "192.0.2.99" and other.unique_id == "OTHER-SERIAL"

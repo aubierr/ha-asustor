@@ -11,6 +11,14 @@
           "snmp_version": "SNMP 版本"
         }
       },
+      "zeroconf_confirm": {
+        "title": "發現 ASUSTOR NAS",
+        "description": "在 {host} 發現 {name}（{model}）。繼續之前，請在 ADM（服務 > SNMP）中啟用 SNMP。",
+        "data": {
+          "port": "連接埠",
+          "snmp_version": "SNMP 版本"
+        }
+      },
       "reconfigure": {
         "title": "重新設定 ASUSTOR NAS",
         "description": "無需移除整合即可變更 NAS 位址或 SNMP 版本。",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS 拒絕了 SNMP v3 憑證。",
       "key_too_short": "密碼至少需要 8 個字元。",
       "priv_requires_auth": "加密需要驗證通訊協定。",
-      "already_configured": "其他項目已在使用此主機。"
+      "already_configured": "其他項目已在使用此主機。",
+      "not_asustor": "此裝置可回應 SNMP，但不是 ASUSTOR NAS。"
     },
     "abort": {
       "already_configured": "此 NAS 已設定。",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM 韌體"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "NAS 不再回報 {disk}",
+      "description": "{disk} 已從 NAS 的硬碟清單中消失。它可能已損壞或中斷連線：請在 ADM（儲存管理員）中檢查。\n\n如果硬碟恢復，此警示會自動消失。如果是您主動移除的，請在 Home Assistant 的裝置頁面中刪除該裝置。"
+    },
+    "wrong_nas": {
+      "title": "{nas} 的位址由另一台 NAS 回應",
+      "description": "位於 {host} 的 NAS 不是 {nas}：序號不同。該位址可能已分配給另一台 NAS。為避免兩台裝置的資料混淆，已停止讀取 {nas}。\n\n請為 NAS 設定固定位址，然後對整合使用「重新設定」。如果您是有意更換 NAS，「重新設定」也會接受新的 NAS。"
     }
   }
 }

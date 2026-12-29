@@ -110,6 +110,8 @@ Kopieren Sie `custom_components/asustor` in den Ordner `config/custom_components
 
 [![Integration einrichten.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
+Im selben Netzwerk **findet Home Assistant das NAS normalerweise von selbst**: Wählen Sie beim gefundenen Gerät **Hinzufügen**. Eine geänderte IP-Adresse wird dann automatisch übernommen, und die Geräteseite enthält einen Link zu ADM. Antwortet ein anderes NAS unter der eingestellten Adresse, erscheint eine Meldung unter **Einstellungen → Reparaturen**.
+
 Oder: **Einstellungen → Geräte & Dienste → Integration hinzufügen → ASUSTOR NAS**, dann ausfüllen:
 
 1. **Host** (die IP des NAS, z. B. `192.168.10.18`), **Port** (`161`) und **SNMP-Version**:
@@ -120,7 +122,9 @@ Die Daten werden alle 60 Sekunden aktualisiert.
 
 ### Automatische Bereinigung
 
-Verschwindet eine Festplatte, ein Volume, eine Schnittstelle oder eine USV vom NAS (3 aufeinanderfolgende Abfragen), wird das zugehörige Gerät entfernt. Eine **leere** Festplatten- oder Volume-Tabelle (fehlgeschlagene Abfrage) entfernt nie etwas. Ein nicht mehr vorhandenes Gerät können Sie auch manuell auf seiner Seite löschen.
+Verschwindet ein Volume, eine Schnittstelle oder eine USV vom NAS (3 aufeinanderfolgende Abfragen), wird das zugehörige Gerät entfernt. Eine **leere** Festplatten- oder Volume-Tabelle (fehlgeschlagene Abfrage) entfernt nie etwas. Ein nicht mehr vorhandenes Gerät können Sie auch manuell auf seiner Seite löschen.
+
+Eine **Festplatte**, die verschwindet, ist möglicherweise ausgefallen: Ihr Gerät bleibt erhalten und unter **Einstellungen → Reparaturen** erscheint eine Meldung, bis die Festplatte zurückkehrt oder Sie das Gerät löschen.
 
 ## Optionen und Neukonfiguration
 

@@ -11,6 +11,14 @@
           "snmp_version": "Version SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "NAS ASUSTOR détecté",
+        "description": "{name} ({model}) a été détecté à l'adresse {host}. Activez SNMP dans ADM (Services > SNMP) avant de continuer.",
+        "data": {
+          "port": "Port",
+          "snmp_version": "Version SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Reconfigurer le NAS ASUSTOR",
         "description": "Modifiez l'adresse du NAS ou la version SNMP sans supprimer l'intégration.",
@@ -52,7 +60,8 @@
       "invalid_auth": "Le NAS a refusé les identifiants SNMP v3.",
       "key_too_short": "Le mot de passe doit faire au moins 8 caractères.",
       "priv_requires_auth": "Le chiffrement nécessite un protocole d'authentification.",
-      "already_configured": "Une autre entrée utilise déjà cet hôte."
+      "already_configured": "Une autre entrée utilise déjà cet hôte.",
+      "not_asustor": "Cet appareil répond en SNMP mais n'est pas un NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "Ce NAS est déjà configuré.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Firmware ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} n'est plus signalé par le NAS",
+      "description": "{disk} a disparu de la liste des disques du NAS. Il est peut-être en panne ou débranché : vérifiez-le dans ADM (Gestionnaire de stockage).\n\nCette alerte disparaît si le disque revient. Si vous l'avez retiré volontairement, supprimez son appareil depuis sa page dans Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Un autre NAS répond à l'adresse de {nas}",
+      "description": "Le NAS à l'adresse {host} n'est pas {nas} : son numéro de série est différent. L'adresse a peut-être été attribuée à un autre NAS. {nas} n'est plus relevé, pour ne pas mélanger les données des deux.\n\nDonnez une adresse fixe au NAS, puis utilisez Reconfigurer sur l'intégration. Si vous avez remplacé le NAS volontairement, Reconfigurer accepte aussi le nouveau."
     }
   }
 }

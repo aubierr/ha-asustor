@@ -110,6 +110,8 @@ Kopier `custom_components/asustor` til mappen `config/custom_components/` i Home
 
 [![Sett opp integrasjonen.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
+På samme nettverk **finner Home Assistant vanligvis NAS-en selv**: velg **Legg til** på enheten som ble funnet. En endret IP-adresse følges deretter automatisk, og siden til enheten har en lenke til ADM. Hvis en annen NAS svarer på den angitte adressen, vises et varsel under **Innstillinger → Reparasjoner**.
+
 Eller: **Innstillinger → Enheter og tjenester → Legg til integrasjon → ASUSTOR NAS**, og fyll ut:
 
 1. **Vert** (IP-en til NAS-en, f.eks. `192.168.10.18`), **port** (`161`) og **SNMP-versjon**:
@@ -120,7 +122,9 @@ Dataene oppdateres hvert 60. sekund.
 
 ### Automatisk opprydding
 
-Hvis en disk, et volum, et grensesnitt eller en UPS forsvinner fra NAS-en (3 avlesninger på rad), fjernes enheten. En **tom** disk- eller volumtabell (mislykket avlesning) fjerner aldri noe. Du kan også slette en enhet som ikke lenger finnes manuelt, fra siden til enheten.
+Hvis et volum, et grensesnitt eller en UPS forsvinner fra NAS-en (3 avlesninger på rad), fjernes enheten. En **tom** disk- eller volumtabell (mislykket avlesning) fjerner aldri noe. Du kan også slette en enhet som ikke lenger finnes manuelt, fra siden til enheten.
+
+En **disk** som forsvinner, kan ha sviktet: enheten beholdes, og et varsel vises under **Innstillinger → Reparasjoner** til disken kommer tilbake eller du sletter enheten.
 
 ## Alternativer og rekonfigurering
 

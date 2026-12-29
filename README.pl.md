@@ -110,6 +110,8 @@ Skopiuj `custom_components/asustor` do folderu `config/custom_components/` Home 
 
 [![Skonfiguruj integrację.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
+W tej samej sieci Home Assistant zwykle **sam wykrywa NAS**: wybierz **Dodaj** przy wykrytym urządzeniu. Zmiana adresu IP jest wtedy śledzona automatycznie, a strona urządzenia zawiera link do ADM. Jeśli pod skonfigurowanym adresem odpowie inny NAS, w **Ustawienia → Naprawy** pojawi się alert.
+
 Albo: **Ustawienia → Urządzenia oraz usługi → Dodaj integrację → ASUSTOR NAS**, a następnie podaj:
 
 1. **Host** (IP serwera NAS, np. `192.168.10.18`), **port** (`161`) i **wersję SNMP**:
@@ -120,7 +122,9 @@ Dane są odświeżane co 60 sekund.
 
 ### Automatyczne porządkowanie
 
-Jeśli dysk, wolumin, interfejs lub UPS zniknie z serwera NAS (3 kolejne odczyty), jego urządzenie zostanie usunięte. **Pusta** tabela dysków lub woluminów (nieudany odczyt) nigdy niczego nie usuwa. Urządzenie, które już nie istnieje, możesz też usunąć ręcznie z jego strony.
+Jeśli wolumin, interfejs lub UPS zniknie z serwera NAS (3 kolejne odczyty), jego urządzenie zostanie usunięte. **Pusta** tabela dysków lub woluminów (nieudany odczyt) nigdy niczego nie usuwa. Urządzenie, które już nie istnieje, możesz też usunąć ręcznie z jego strony.
+
+**Dysk**, który zniknął, mógł ulec awarii: jego urządzenie zostaje zachowane, a w **Ustawienia → Naprawy** pojawia się alert, dopóki dysk nie wróci lub nie usuniesz jego urządzenia.
 
 ## Opcje i ponowna konfiguracja
 

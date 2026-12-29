@@ -11,6 +11,14 @@
           "snmp_version": "Versão do SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "NAS ASUSTOR encontrado",
+        "description": "{name} ({model}) foi encontrado em {host}. Ative o SNMP no ADM (Serviços > SNMP) antes de continuar.",
+        "data": {
+          "port": "Porta",
+          "snmp_version": "Versão do SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Reconfigurar NAS ASUSTOR",
         "description": "Altere o endereço do NAS ou a versão do SNMP sem remover a integração.",
@@ -52,7 +60,8 @@
       "invalid_auth": "O NAS recusou as credenciais SNMP v3.",
       "key_too_short": "A palavra-passe tem de ter pelo menos 8 caracteres.",
       "priv_requires_auth": "A encriptação requer um protocolo de autenticação.",
-      "already_configured": "Outra entrada já utiliza este anfitrião."
+      "already_configured": "Outra entrada já utiliza este anfitrião.",
+      "not_asustor": "Este dispositivo responde por SNMP, mas não é um NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "Este NAS já está configurado.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Firmware do ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} deixou de ser comunicado pelo NAS",
+      "description": "{disk} desapareceu da lista de discos do NAS. Pode ter avariado ou estar desligado: verifique-o no ADM (Gestor de armazenamento).\n\nEste alerta desaparece se o disco voltar. Se o retirou de propósito, elimine o respetivo dispositivo a partir da sua página no Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Outro NAS responde no endereço de {nas}",
+      "description": "O NAS em {host} não é {nas}: o número de série é diferente. O endereço pode ter sido atribuído a outro NAS. {nas} deixou de ser lido, para não misturar os dados dos dois.\n\nAtribua um endereço fixo ao NAS e use Reconfigurar na integração. Se substituiu o NAS de propósito, Reconfigurar também aceita o novo."
     }
   }
 }

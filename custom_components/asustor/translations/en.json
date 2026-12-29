@@ -11,6 +11,14 @@
           "snmp_version": "SNMP version"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR NAS found",
+        "description": "{name} ({model}) was found at {host}. Enable SNMP in ADM (Services > SNMP) before you continue.",
+        "data": {
+          "port": "Port",
+          "snmp_version": "SNMP version"
+        }
+      },
       "reconfigure": {
         "title": "Reconfigure ASUSTOR NAS",
         "description": "Change the NAS address or SNMP version without removing the integration.",
@@ -52,7 +60,8 @@
       "invalid_auth": "The NAS rejected the SNMP v3 credentials.",
       "key_too_short": "The password must be at least 8 characters.",
       "priv_requires_auth": "Encryption requires an authentication protocol.",
-      "already_configured": "Another entry already uses this host."
+      "already_configured": "Another entry already uses this host.",
+      "not_asustor": "This device answers over SNMP but is not an ASUSTOR NAS."
     },
     "abort": {
       "already_configured": "This NAS is already configured.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM firmware"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} is no longer reported by the NAS",
+      "description": "{disk} has disappeared from the disks listed by the NAS. It may have failed or been disconnected: check it in ADM (Storage Manager).\n\nThis alert goes away if the disk comes back. If you removed it on purpose, delete its device from its page in Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Another NAS answers at the address of {nas}",
+      "description": "The NAS at {host} is not {nas}: its serial number is different. The address may have been given to another NAS. {nas} is no longer read, so that the readings of the two do not get mixed.\n\nGive the NAS a fixed address, then use Reconfigure on the integration. If you replaced the NAS on purpose, Reconfigure also accepts the new one."
     }
   }
 }

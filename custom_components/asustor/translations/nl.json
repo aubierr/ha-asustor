@@ -11,6 +11,14 @@
           "snmp_version": "SNMP-versie"
         }
       },
+      "zeroconf_confirm": {
+        "title": "ASUSTOR-NAS gevonden",
+        "description": "{name} ({model}) is gevonden op {host}. Schakel SNMP in ADM in (Services > SNMP) voordat u doorgaat.",
+        "data": {
+          "port": "Poort",
+          "snmp_version": "SNMP-versie"
+        }
+      },
       "reconfigure": {
         "title": "ASUSTOR NAS opnieuw configureren",
         "description": "Wijzig het NAS-adres of de SNMP-versie zonder de integratie te verwijderen.",
@@ -52,7 +60,8 @@
       "invalid_auth": "De NAS heeft de SNMP v3-inloggegevens geweigerd.",
       "key_too_short": "Het wachtwoord moet minimaal 8 tekens lang zijn.",
       "priv_requires_auth": "Versleuteling vereist een authenticatieprotocol.",
-      "already_configured": "Een andere invoer gebruikt deze host al."
+      "already_configured": "Een andere invoer gebruikt deze host al.",
+      "not_asustor": "Dit apparaat antwoordt via SNMP, maar is geen ASUSTOR-NAS."
     },
     "abort": {
       "already_configured": "Deze NAS is al geconfigureerd.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "ADM-firmware"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "{disk} wordt niet meer door de NAS gemeld",
+      "description": "{disk} is verdwenen uit de schijvenlijst van de NAS. De schijf is mogelijk defect of losgekoppeld: controleer dit in ADM (Opslagbeheer).\n\nDeze melding verdwijnt als de schijf terugkomt. Hebt u de schijf bewust verwijderd, verwijder dan het apparaat via de pagina ervan in Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Een andere NAS antwoordt op het adres van {nas}",
+      "description": "De NAS op {host} is niet {nas}: het serienummer is anders. Het adres is mogelijk aan een andere NAS toegewezen. {nas} wordt niet meer uitgelezen, zodat de gegevens van beide niet worden vermengd.\n\nGeef de NAS een vast adres en gebruik daarna Herconfigureren bij de integratie. Hebt u de NAS bewust vervangen, dan accepteert Herconfigureren ook de nieuwe."
     }
   }
 }

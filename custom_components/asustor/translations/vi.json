@@ -11,6 +11,14 @@
           "snmp_version": "Phiên bản SNMP"
         }
       },
+      "zeroconf_confirm": {
+        "title": "Đã tìm thấy NAS ASUSTOR",
+        "description": "Đã tìm thấy {name} ({model}) tại {host}. Hãy bật SNMP trong ADM (Dịch vụ > SNMP) trước khi tiếp tục.",
+        "data": {
+          "port": "Cổng",
+          "snmp_version": "Phiên bản SNMP"
+        }
+      },
       "reconfigure": {
         "title": "Cấu hình lại ASUSTOR NAS",
         "description": "Thay đổi địa chỉ NAS hoặc phiên bản SNMP mà không cần gỡ tích hợp.",
@@ -52,7 +60,8 @@
       "invalid_auth": "NAS đã từ chối thông tin đăng nhập SNMP v3.",
       "key_too_short": "Mật khẩu phải có ít nhất 8 ký tự.",
       "priv_requires_auth": "Mã hóa yêu cầu một giao thức xác thực.",
-      "already_configured": "Mục khác đã sử dụng máy chủ này."
+      "already_configured": "Mục khác đã sử dụng máy chủ này.",
+      "not_asustor": "Thiết bị này phản hồi qua SNMP nhưng không phải là NAS ASUSTOR."
     },
     "abort": {
       "already_configured": "NAS này đã được cấu hình.",
@@ -280,6 +289,16 @@
       "adm": {
         "name": "Firmware ADM"
       }
+    }
+  },
+  "issues": {
+    "disk_missing": {
+      "title": "NAS không còn báo cáo {disk}",
+      "description": "{disk} đã biến mất khỏi danh sách ổ đĩa của NAS. Ổ đĩa có thể đã hỏng hoặc bị ngắt kết nối: hãy kiểm tra trong ADM (Trình quản lý lưu trữ).\n\nCảnh báo này sẽ biến mất nếu ổ đĩa xuất hiện trở lại. Nếu bạn cố ý tháo ổ đĩa, hãy xóa thiết bị của nó trên trang thiết bị trong Home Assistant."
+    },
+    "wrong_nas": {
+      "title": "Một NAS khác phản hồi tại địa chỉ của {nas}",
+      "description": "NAS tại {host} không phải là {nas}: số sê-ri khác nhau. Địa chỉ này có thể đã được cấp cho một NAS khác. {nas} không còn được đọc nữa, để dữ liệu của hai thiết bị không bị lẫn.\n\nHãy đặt địa chỉ cố định cho NAS, sau đó dùng Cấu hình lại trên tích hợp. Nếu bạn cố ý thay NAS, Cấu hình lại cũng chấp nhận NAS mới."
     }
   }
 }

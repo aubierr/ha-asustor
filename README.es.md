@@ -110,6 +110,8 @@ Copia `custom_components/asustor` en la carpeta `config/custom_components/` de H
 
 [![Configurar la integración.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=asustor)
 
+En la misma red, Home Assistant normalmente **descubre el NAS por sí solo**: elige **Añadir** en el dispositivo descubierto. Los cambios de dirección IP se siguen entonces automáticamente y la página del dispositivo enlaza con ADM. Si otro NAS responde en la dirección configurada, aparece una alerta en **Ajustes → Reparaciones**.
+
 O bien: **Ajustes → Dispositivos y servicios → Añadir integración → ASUSTOR NAS**, y rellena:
 
 1. **Host** (la IP del NAS, p. ej. `192.168.10.18`), **puerto** (`161`) y **versión SNMP**:
@@ -120,7 +122,9 @@ Los datos se actualizan cada 60 segundos.
 
 ### Limpieza automática
 
-Si un disco, volumen, interfaz o SAI desaparece del NAS (3 lecturas seguidas), se elimina su dispositivo. Una tabla de discos o volúmenes **vacía** (lectura fallida) nunca elimina nada. También puedes eliminar a mano, desde su página, un dispositivo que ya no existe.
+Si un volumen, interfaz o SAI desaparece del NAS (3 lecturas seguidas), se elimina su dispositivo. Una tabla de discos o volúmenes **vacía** (lectura fallida) nunca elimina nada. También puedes eliminar a mano, desde su página, un dispositivo que ya no existe.
+
+Un **disco** que desaparece puede haber fallado: su dispositivo se conserva y aparece una alerta en **Ajustes → Reparaciones**, hasta que el disco vuelva o elimines su dispositivo.
 
 ## Opciones y reconfiguración
 
